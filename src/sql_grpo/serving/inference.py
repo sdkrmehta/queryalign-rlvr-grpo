@@ -1,8 +1,8 @@
 """Local LLM Inference Backend for QueryAlign Serving.
 
 Loads Qwen2.5-Coder-1.5B-Instruct and trained PEFT LoRA adapters (GRPO / SFT)
-strictly from local/Hugging Face open-weight checkpoints with zero external
-SQL-generation API calls.
+strictly from local directories or Hugging Face Hub checkpoints with zero
+external SQL-generation API calls.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 import hashlib
+import importlib.util
 import inspect
 import logging
 import os
@@ -30,6 +31,33 @@ class ModelUnavailableError(RuntimeError):
     """Raised when local open-weight model dependencies or checkpoints cannot be loaded."""
 
 
+def _parse_env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _parse_env_int(name: str, default: Optional[int]) -> Optional[int]:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        logger.warning("Ignoring invalid integer env var %s=%r", name, raw)
+        return default
+
+
+def _resolve_cpu_torch_dtype(torch_mod: Any, configured: str) -> Any:
+    norm = (configured or "float32").strip().lower()
+    if norm in ("bf16", "bfloat16", "auto"):
+        return torch_mod.bfloat16
+    if norm in ("fp16", "float16", "half"):
+        return torch_mod.float16
+    return torch_mod.float32
+
+
 @dataclass
 class ServingModelConfig:
     """Configuration for local base model, LoRA adapters, and decoding parameters."""
@@ -38,9 +66,14 @@ class ServingModelConfig:
     revision: str = "main"
     default_adapter: str = "./outputs/grpo/final_adapter"
     sft_adapter: str = "./outputs/sft/best_adapter"
+    grpo_adapter_repo_id: Optional[str] = None
+    sft_adapter_repo_id: Optional[str] = None
+    hf_token: Optional[str] = None
     device: str = "auto"
+    cpu_dtype: str = "float32"
     load_in_4bit: bool = True
     lazy_load: bool = True
+    torch_num_threads: Optional[int] = None
     max_prompt_tokens: int = 1536
     max_new_tokens: int = 256
     sampling_temperature: float = 0.8
@@ -91,7 +124,7 @@ def _compute_sha256(path: Path) -> str:
 
 
 def _resolve_adapter_dir(configured: Optional[str], fallbacks: List[str]) -> Optional[Path]:
-    """Resolve an adapter directory containing adapter_model.safetensors."""
+    """Resolve a local adapter directory containing adapter_model.safetensors."""
     candidates: List[str] = []
     if configured:
         candidates.append(configured)
@@ -107,6 +140,21 @@ def _resolve_adapter_dir(configured: Optional[str], fallbacks: List[str]) -> Opt
     return None
 
 
+def _download_adapter_repo(repo_id: str, hf_token: Optional[str] = None) -> Path:
+    """Download a PEFT adapter repository from Hugging Face Hub into HF_HOME cache."""
+    from huggingface_hub import snapshot_download
+
+    kwargs: Dict[str, Any] = {"repo_id": repo_id}
+    if hf_token:
+        kwargs["token"] = hf_token
+    local_dir = Path(snapshot_download(**kwargs)).resolve(strict=False)
+    if not (local_dir / "adapter_model.safetensors").is_file():
+        raise ModelUnavailableError(
+            f"Adapter repository '{repo_id}' does not contain adapter_model.safetensors."
+        )
+    return local_dir
+
+
 def load_serving_config(config_path: Optional[str | Path] = None) -> ServingModelConfig:
     """Load serving configuration from YAML with environment variable overrides."""
     path = Path(config_path) if config_path else _DEFAULT_CONFIG_PATH
@@ -118,24 +166,35 @@ def load_serving_config(config_path: Optional[str | Path] = None) -> ServingMode
     model_cfg = raw.get("model", {})
     gen_cfg = raw.get("generation", {})
 
+    output_root = os.getenv("OUTPUT_ROOT")
+    default_grpo = model_cfg.get("default_adapter", "./outputs/grpo/final_adapter")
+    default_sft = model_cfg.get("sft_adapter", "./outputs/sft/best_adapter")
+    if output_root and not os.getenv("GRPO_ADAPTER_PATH"):
+        default_grpo = str(Path(output_root) / "grpo" / "final_adapter")
+    if output_root and not os.getenv("SFT_ADAPTER_PATH"):
+        default_sft = str(Path(output_root) / "sft" / "best_adapter")
+
     return ServingModelConfig(
         base_model_id=os.getenv("MODEL_ID") or model_cfg.get("base_model_id", "Qwen/Qwen2.5-Coder-1.5B-Instruct"),
         revision=os.getenv("MODEL_REVISION") or model_cfg.get("revision", "main"),
-        default_adapter=os.getenv("GRPO_ADAPTER_PATH") or model_cfg.get(
-            "default_adapter", "./outputs/grpo/final_adapter"
-        ),
-        sft_adapter=os.getenv("SFT_ADAPTER_PATH") or model_cfg.get(
-            "sft_adapter", "./outputs/sft/best_adapter"
-        ),
+        default_adapter=os.getenv("GRPO_ADAPTER_PATH") or default_grpo,
+        sft_adapter=os.getenv("SFT_ADAPTER_PATH") or default_sft,
+        grpo_adapter_repo_id=(os.getenv("GRPO_ADAPTER_REPO_ID") or model_cfg.get("grpo_adapter_repo_id") or None),
+        sft_adapter_repo_id=(os.getenv("SFT_ADAPTER_REPO_ID") or model_cfg.get("sft_adapter_repo_id") or None),
+        hf_token=os.getenv("HF_TOKEN") or None,
         device=os.getenv("SERVING_DEVICE") or model_cfg.get("device", "auto"),
-        load_in_4bit=bool(model_cfg.get("load_in_4bit", True)),
-        lazy_load=bool(model_cfg.get("lazy_load", True)),
-        max_prompt_tokens=int(gen_cfg.get("max_prompt_tokens", 1536)),
-        max_new_tokens=int(gen_cfg.get("max_new_tokens", 256)),
+        cpu_dtype=os.getenv("SERVING_CPU_DTYPE") or model_cfg.get("cpu_dtype", "float32"),
+        load_in_4bit=_parse_env_bool("SERVING_LOAD_IN_4BIT", bool(model_cfg.get("load_in_4bit", True))),
+        lazy_load=_parse_env_bool("SERVING_LAZY_LOAD", bool(model_cfg.get("lazy_load", True))),
+        torch_num_threads=_parse_env_int("TORCH_NUM_THREADS", model_cfg.get("torch_num_threads")),
+        max_prompt_tokens=_parse_env_int("MAX_PROMPT_TOKENS", int(gen_cfg.get("max_prompt_tokens", 1536))) or 1536,
+        max_new_tokens=_parse_env_int("MAX_NEW_TOKENS", int(gen_cfg.get("max_new_tokens", 256))) or 256,
         sampling_temperature=float(gen_cfg.get("sampling_temperature", 0.8)),
         sampling_top_p=float(gen_cfg.get("sampling_top_p", 0.95)),
-        num_candidates=int(gen_cfg.get("num_candidates", 8)),
-        min_plurality_threshold=int(gen_cfg.get("min_plurality_threshold", 3)),
+        num_candidates=_parse_env_int("NUM_CANDIDATES", int(gen_cfg.get("num_candidates", 8))) or 8,
+        min_plurality_threshold=_parse_env_int(
+            "MIN_PLURALITY_THRESHOLD", int(gen_cfg.get("min_plurality_threshold", 3))
+        ) or 3,
     )
 
 
@@ -182,6 +241,7 @@ class LocalSQLInferenceBackend:
             "base_model_id": self.config.base_model_id,
             "revision": self.config.revision,
             "device": str(self._device) if self._device is not None else self.config.device,
+            "cpu_dtype": self.config.cpu_dtype,
             "active_adapters": list(self._loaded_adapters),
             "grpo_adapter_sha256": self._grpo_sha256,
             "sft_adapter_sha256": self._sft_sha256,
@@ -207,7 +267,27 @@ class LocalSQLInferenceBackend:
                     f"for inference: {exc}"
                 ) from exc
 
+            if self.config.torch_num_threads and self.config.torch_num_threads > 0:
+                try:
+                    torch.set_num_threads(self.config.torch_num_threads)
+                except Exception as exc:
+                    logger.warning("Failed to set torch_num_threads=%s: %s", self.config.torch_num_threads, exc)
+
             grpo_dir = _resolve_adapter_dir(self.config.default_adapter, self._GRPO_FALLBACKS)
+            if grpo_dir is None and self.config.grpo_adapter_repo_id:
+                try:
+                    grpo_dir = _download_adapter_repo(
+                        self.config.grpo_adapter_repo_id,
+                        hf_token=self.config.hf_token,
+                    )
+                except ModelUnavailableError:
+                    raise
+                except Exception as exc:
+                    self._load_error = f"Failed to download GRPO adapter repo: {type(exc).__name__}"
+                    raise ModelUnavailableError(
+                        f"Failed to download GRPO adapter repo '{self.config.grpo_adapter_repo_id}': {exc}"
+                    ) from exc
+
             if grpo_dir is None:
                 self._load_error = f"GRPO adapter weights not found at {self.config.default_adapter}"
                 raise ModelUnavailableError(
@@ -215,6 +295,16 @@ class LocalSQLInferenceBackend:
                 )
 
             sft_dir = _resolve_adapter_dir(self.config.sft_adapter, self._SFT_FALLBACKS)
+            if sft_dir is None and self.config.sft_adapter_repo_id:
+                try:
+                    sft_dir = _download_adapter_repo(
+                        self.config.sft_adapter_repo_id,
+                        hf_token=self.config.hf_token,
+                    )
+                except Exception as exc:
+                    logger.warning("Optional SFT adapter repo download failed (%s); continuing with GRPO only.", type(exc).__name__)
+                    sft_dir = None
+
             self._grpo_adapter_dir = grpo_dir
             self._sft_adapter_dir = sft_dir
             self._grpo_sha256 = _compute_sha256(grpo_dir / "adapter_model.safetensors")
@@ -230,21 +320,34 @@ class LocalSQLInferenceBackend:
                 is_local_base = Path(self.config.base_model_id).exists()
                 tok_source = str(grpo_dir) if (grpo_dir / "tokenizer_config.json").is_file() else self.config.base_model_id
                 tok_kwargs: Dict[str, Any] = {"trust_remote_code": False}
-                if tok_source == self.config.base_model_id and self.config.revision and not is_local_base:
-                    tok_kwargs["revision"] = self.config.revision
+                if tok_source == self.config.base_model_id and not is_local_base:
+                    if self.config.revision:
+                        tok_kwargs["revision"] = self.config.revision
+                    if self.config.hf_token:
+                        tok_kwargs["token"] = self.config.hf_token
                 tokenizer = AutoTokenizer.from_pretrained(tok_source, **tok_kwargs)
                 if tokenizer.pad_token is None:
                     tokenizer.pad_token = tokenizer.eos_token
                 tokenizer.padding_side = "left"
 
                 model_kwargs: Dict[str, Any] = {"trust_remote_code": False}
-                if self.config.revision and not is_local_base:
-                    model_kwargs["revision"] = self.config.revision
+                if not is_local_base:
+                    if self.config.revision:
+                        model_kwargs["revision"] = self.config.revision
+                    if self.config.hf_token:
+                        model_kwargs["token"] = self.config.hf_token
+                if importlib.util.find_spec("accelerate") is not None:
+                    model_kwargs["low_cpu_mem_usage"] = True
+
+                dtype_kw = (
+                    "dtype"
+                    if "dtype" in inspect.signature(AutoModelForCausalLM.from_pretrained).parameters
+                    else "torch_dtype"
+                )
 
                 if use_cuda:
                     major, _ = torch.cuda.get_device_capability(0)
                     compute_dtype = torch.bfloat16 if major >= 8 else torch.float16
-                    dtype_kw = "dtype" if "dtype" in inspect.signature(AutoModelForCausalLM.from_pretrained).parameters else "torch_dtype"
                     model_kwargs[dtype_kw] = compute_dtype
                     model_kwargs["device_map"] = {"": 0}
 
@@ -263,8 +366,8 @@ class LocalSQLInferenceBackend:
 
                     target_device = torch.device("cuda:0")
                 else:
-                    dtype_kw = "dtype" if "dtype" in inspect.signature(AutoModelForCausalLM.from_pretrained).parameters else "torch_dtype"
-                    model_kwargs[dtype_kw] = torch.float32
+                    cpu_dtype = _resolve_cpu_torch_dtype(torch, self.config.cpu_dtype)
+                    model_kwargs[dtype_kw] = cpu_dtype
                     target_device = torch.device("cpu")
 
                 base_model = AutoModelForCausalLM.from_pretrained(self.config.base_model_id, **model_kwargs)
@@ -291,9 +394,10 @@ class LocalSQLInferenceBackend:
                 self._loaded_adapters = loaded_adapters
                 self._load_error = None
                 logger.info(
-                    "Loaded local model %s (%s) with adapters=%s grpo_sha256=%s",
+                    "Loaded local model %s (%s, dtype=%s) with adapters=%s grpo_sha256=%s",
                     self.config.base_model_id,
                     target_device,
+                    self.config.cpu_dtype if not use_cuda else "cuda",
                     loaded_adapters,
                     self._grpo_sha256,
                 )

@@ -1,3 +1,8 @@
 @echo off
+setlocal
 set PYTHONPATH=src;.;%~dp0.venv\Lib\site-packages
-C:\Users\suraj\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\python.exe -m uvicorn sql_grpo.serving.api:app --host 0.0.0.0 --port 8000
+if exist "%~dp0.venv\Scripts\python.exe" (
+    "%~dp0.venv\Scripts\python.exe" -m uvicorn sql_grpo.serving.api:app --host 0.0.0.0 --port 8000
+) else (
+    python -m uvicorn sql_grpo.serving.api:app --host 0.0.0.0 --port 8000
+)

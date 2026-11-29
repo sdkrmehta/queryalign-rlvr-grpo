@@ -17,7 +17,7 @@ import {
   setStoredMode,
   setStoredTheme,
 } from '../services/storage';
-import { checkBackendHealth } from '../services/api';
+import { checkBackendHealth, API_BASE } from '../services/api';
 
 interface SettingsPageProps {
   theme: 'dark' | 'light';
@@ -245,9 +245,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>FastAPI Proxy Route</div>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>FastAPI Serving Endpoint</div>
                 <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
-                  Vite proxy routes API calls to <code>http://127.0.0.1:8000</code>.
+                  Active API target: <code>{API_BASE || 'Same-Origin (/health, /databases, /generate)'}</code>.
                 </div>
               </div>
 

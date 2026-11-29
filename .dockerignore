@@ -1,0 +1,39 @@
+# Exclude local caches, heavy raw datasets, build artifacts, and secrets from Docker context
+.git
+.github
+.venv
+.venv*
+venv
+env
+**/__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+wandb
+.cache
+.env
+
+# Frontend dev artifacts (rebuilt cleanly inside frontend-builder stage)
+frontend/node_modules
+frontend/dist
+
+# Heavy local datasets, trained checkpoints, zips, and PDFs
+data/raw
+data/processed
+outputs
+artifacts
+reports
+notebooks
+tests
+scripts
+*.zip
+*.pdf
+*.sqlite
+*.sqlite3
+*.db
+*.safetensors
+*.pt
+*.pth
+*.bin

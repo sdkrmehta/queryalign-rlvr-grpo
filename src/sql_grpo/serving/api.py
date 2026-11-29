@@ -1,18 +1,24 @@
 """FastAPI Service: Guarded local inference endpoint with defense-in-depth safety checks."""
 
 from contextlib import asynccontextmanager
+import hmac
 import logging
 import os
+from pathlib import Path
 import threading
 import time
 import uuid
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from sql_grpo.data.schema_serializer import SchemaSerializer
 from sql_grpo.env.db_registry import DatabaseRegistry
 from sql_grpo.env.sqlite_sandbox import SQLiteSandbox
+from sql_grpo.serving.bootstrap import ensure_fixture_database
 from sql_grpo.serving.generator import SQLGenerator
 from sql_grpo.serving.inference import ModelUnavailableError
 from sql_grpo.serving.schemas import (
@@ -30,24 +36,77 @@ if not logger.handlers:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
 
-_MAX_CONCURRENT_INFERENCE = max(1, int(os.getenv("MAX_CONCURRENT_INFERENCE", "2")))
-_INFERENCE_SEMAPHORE = threading.Semaphore(_MAX_CONCURRENT_INFERENCE)
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
-registry = DatabaseRegistry()
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return float(raw.strip())
+    except ValueError:
+        return default
+
+
+_MAX_CONCURRENT_INFERENCE = max(1, _env_int("MAX_CONCURRENT_INFERENCE", 2))
+_INFERENCE_SEMAPHORE = threading.Semaphore(_MAX_CONCURRENT_INFERENCE)
+_DATA_ROOT = os.getenv("DATA_ROOT", "./data")
+_API_AUTH_TOKEN = (os.getenv("API_AUTH_TOKEN") or "").strip()
+
+registry = DatabaseRegistry(data_root=_DATA_ROOT)
 sandbox = SQLiteSandbox(
-    row_limit=5000,
-    byte_limit=1_048_576,
-    timeout_seconds=2.5,
-    isolate_process=True,
-    hard_timeout_seconds=4.0,
+    row_limit=_env_int("SANDBOX_ROW_LIMIT", 5000),
+    byte_limit=_env_int("SANDBOX_BYTE_LIMIT", 1_048_576),
+    timeout_seconds=_env_float("SANDBOX_TIMEOUT_SECONDS", 2.5),
+    isolate_process=_env_bool("SANDBOX_ISOLATE_PROCESS", True),
+    hard_timeout_seconds=_env_float("SANDBOX_HARD_TIMEOUT_SECONDS", 4.0),
 )
 serializer = SchemaSerializer()
 generator = SQLGenerator(registry=registry, sandbox=sandbox)
 
 
+def _preload_model_background() -> None:
+    try:
+        logger.info("Background model preload started.")
+        generator.inference_backend._ensure_loaded()
+        logger.info("Background model preload completed successfully.")
+    except Exception as exc:
+        logger.warning("Background model preload did not complete (%s: %s).", type(exc).__name__, exc)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    logger.info("QueryAlign serving API starting (max_concurrent=%d).", _MAX_CONCURRENT_INFERENCE)
+    try:
+        ensure_fixture_database(registry.data_root)
+    except Exception as exc:
+        logger.warning("Failed to ensure fixture database under %s: %s", registry.data_root, exc)
+
+    if _env_bool("SERVING_PRELOAD_IN_BACKGROUND", False) and not generator.inference_backend.is_ready():
+        threading.Thread(target=_preload_model_background, name="model-preload", daemon=True).start()
+
+    logger.info(
+        "QueryAlign serving API starting (max_concurrent=%d, data_root=%s).",
+        _MAX_CONCURRENT_INFERENCE,
+        registry.data_root,
+    )
     yield
     logger.info("QueryAlign serving API shutting down cleanly.")
 
@@ -58,6 +117,65 @@ app = FastAPI(
     version="0.2.0",
     lifespan=lifespan,
 )
+
+_cors_origins_raw = (os.getenv("CORS_ORIGINS") or "").strip()
+if _cors_origins_raw:
+    _cors_origins: List[str] = [o.strip() for o in _cors_origins_raw.split(",") if o.strip()]
+    if _cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=_cors_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "X-API-Key"],
+        )
+
+
+def is_http_request_authorized(
+    path: str,
+    headers: List[Tuple[bytes, bytes]] | Dict[str, str],
+    expected_token: Optional[str] = None,
+) -> bool:
+    """Validate optional API_AUTH_TOKEN for protected endpoints while keeping probes open."""
+    token = _API_AUTH_TOKEN if expected_token is None else expected_token.strip()
+    if not token:
+        return True
+    if not (path == "/generate" or path.startswith("/databases")):
+        return True
+
+    if isinstance(headers, dict):
+        norm_headers = {str(k).lower(): str(v) for k, v in headers.items()}
+    else:
+        norm_headers = {
+            k.decode("latin-1").lower(): v.decode("latin-1")
+            for k, v in headers
+        }
+
+    auth_header = norm_headers.get("authorization", "")
+    bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    x_api_key = norm_headers.get("x-api-key", "").strip()
+    supplied = bearer or x_api_key
+    return bool(supplied and hmac.compare_digest(supplied, token))
+
+
+class _OptionalAPIAuthASGIMiddleware:
+    """Pure-ASGI optional Bearer / X-API-Key authentication middleware."""
+
+    def __init__(self, asgi_app):
+        self.app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not is_http_request_authorized(
+            path=scope.get("path", ""),
+            headers=scope.get("headers") or [],
+        ):
+            resp = JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+            await resp(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_OptionalAPIAuthASGIMiddleware)
 
 
 @app.get("/health")
@@ -334,3 +452,47 @@ def generate(req: TextToSQLRequest) -> TextToSQLResponse:
         total_ms,
     )
     return resp
+
+
+def _configure_frontend_serving(application: FastAPI) -> None:
+    """Serve built React SPA static assets when frontend/dist exists."""
+    dist_env = os.getenv("FRONTEND_DIST_DIR")
+    dist_dir = (Path(dist_env) if dist_env else (_REPO_ROOT / "frontend" / "dist")).resolve(strict=False)
+    index_html = dist_dir / "index.html"
+
+    if not index_html.is_file():
+        @application.get("/", include_in_schema=False)
+        def root_info() -> Dict[str, str]:
+            return {
+                "service": "sql-grpo-serving",
+                "health": "/health",
+                "ready": "/ready",
+                "docs": "/docs",
+            }
+        return
+
+    assets_dir = dist_dir / "assets"
+    if assets_dir.is_dir():
+        application.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    _reserved_prefixes = ("health", "ready", "databases", "generate", "docs", "redoc", "openapi.json")
+
+    @application.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        clean = (full_path or "").lstrip("/")
+        if clean and any(clean == p or clean.startswith(f"{p}/") for p in _reserved_prefixes):
+            raise HTTPException(status_code=404, detail="Not found")
+
+        if clean:
+            candidate = (dist_dir / clean).resolve(strict=False)
+            try:
+                candidate.relative_to(dist_dir)
+            except ValueError:
+                raise HTTPException(status_code=404, detail="Not found")
+            if candidate.is_file():
+                return FileResponse(candidate)
+
+        return FileResponse(index_html)
+
+
+_configure_frontend_serving(app)

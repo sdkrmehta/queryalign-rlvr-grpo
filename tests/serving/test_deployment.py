@@ -1,0 +1,194 @@
+"""Deployment Readiness Tests for Render, Docker, Bootstrap, SPA Serving, and Env Config."""
+
+import hashlib
+import json
+from pathlib import Path
+from unittest.mock import patch
+import zipfile
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+import pytest
+import yaml
+
+from sql_grpo.data.fixtures.create_fixtures import create_test_db
+from sql_grpo.env.db_registry import DatabaseRegistry
+from sql_grpo.serving import api
+from sql_grpo.serving.bootstrap import ensure_adapter_from_archive, ensure_fixture_database
+from sql_grpo.serving.client import ServingAPIClient
+from sql_grpo.serving.inference import load_serving_config
+
+
+def test_package_fixture_creates_valid_registry_db(tmp_path):
+    db_file = tmp_path / "fixtures" / "test_company.sqlite"
+    create_test_db(db_file)
+    assert db_file.is_file() and db_file.stat().st_size > 0
+
+    ensured = ensure_fixture_database(tmp_path)
+    assert ensured == db_file
+
+    reg = DatabaseRegistry(data_root=tmp_path)
+    assert "test_company" in reg.list_available_databases()
+
+
+def test_bootstrap_adapter_archive_extract_and_checksum(tmp_path, monkeypatch):
+    payload = b"safetensors-mock-weights"
+    zip_path = tmp_path / "grpo_archive.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("outputs/grpo/final_adapter/adapter_model.safetensors", payload)
+        zf.writestr("outputs/grpo/final_adapter/adapter_config.json", json.dumps({"peft_type": "LORA"}))
+
+    expected_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest().upper()
+    target_dir = tmp_path / "out" / "grpo" / "final_adapter"
+
+    monkeypatch.setattr(
+        "sql_grpo.serving.bootstrap.acquire_dataset_archive",
+        lambda urls, dest_path, expected_sha256=None, force=False: (
+            (
+                dest_path.parent.mkdir(parents=True, exist_ok=True),
+                dest_path.write_bytes(zip_path.read_bytes()),
+                {"sha256": expected_sha},
+            )[-1]
+            if (not expected_sha256 or expected_sha256 == expected_sha)
+            else (_ for _ in ()).throw(ValueError("SHA-256 mismatch"))
+        ),
+    )
+
+    res = ensure_adapter_from_archive(
+        target_dir=target_dir,
+        archive_url="https://example.com/grpo.zip",
+        expected_sha256=expected_sha,
+        label="grpo",
+    )
+    assert res == target_dir
+    assert (target_dir / "adapter_model.safetensors").read_bytes() == payload
+    assert (target_dir / "adapter_config.json").is_file()
+
+    with pytest.raises(ValueError, match="SHA-256"):
+        ensure_adapter_from_archive(
+            target_dir=tmp_path / "out2" / "final_adapter",
+            archive_url="https://example.com/grpo.zip",
+            expected_sha256="0" * 64,
+            label="grpo",
+        )
+
+
+def test_serving_config_env_overrides(monkeypatch):
+    monkeypatch.setenv("DATA_ROOT", "/var/data/data")
+    monkeypatch.setenv("OUTPUT_ROOT", "/var/data/outputs")
+    monkeypatch.setenv("SERVING_DEVICE", "cpu")
+    monkeypatch.setenv("SERVING_CPU_DTYPE", "bfloat16")
+    monkeypatch.setenv("SERVING_LOAD_IN_4BIT", "false")
+    monkeypatch.setenv("SERVING_LAZY_LOAD", "false")
+    monkeypatch.setenv("GRPO_ADAPTER_REPO_ID", "org/queryalign-grpo")
+    monkeypatch.setenv("SFT_ADAPTER_REPO_ID", "org/queryalign-sft")
+    monkeypatch.setenv("TORCH_NUM_THREADS", "4")
+    monkeypatch.setenv("MAX_NEW_TOKENS", "128")
+
+    cfg = load_serving_config()
+    assert cfg.device == "cpu"
+    assert cfg.cpu_dtype == "bfloat16"
+    assert cfg.load_in_4bit is False
+    assert cfg.lazy_load is False
+    assert cfg.grpo_adapter_repo_id == "org/queryalign-grpo"
+    assert cfg.sft_adapter_repo_id == "org/queryalign-sft"
+    assert cfg.torch_num_threads == 4
+    assert cfg.max_new_tokens == 128
+    assert Path(cfg.default_adapter) == Path("/var/data/outputs/grpo/final_adapter")
+    assert Path(cfg.sft_adapter) == Path("/var/data/outputs/sft/best_adapter")
+
+
+def test_optional_api_auth_middleware_and_client_hostport():
+    client = ServingAPIClient("queryalign-api:10000")
+    assert client.base_url == "http://queryalign-api:10000"
+
+    with patch.object(api, "_API_AUTH_TOKEN", "test-secret-token"):
+        # Probes remain open without auth
+        assert api.is_http_request_authorized("/health", []) is True
+        assert api.is_http_request_authorized("/ready", []) is True
+        assert api.is_http_request_authorized("/", []) is True
+
+        # Protected endpoints require Bearer or X-API-Key when API_AUTH_TOKEN is set
+        assert api.is_http_request_authorized("/databases", []) is False
+        assert api.is_http_request_authorized("/generate", [(b"x-api-key", b"wrong")]) is False
+        assert api.is_http_request_authorized("/databases", [(b"authorization", b"Bearer test-secret-token")]) is True
+        assert api.is_http_request_authorized("/generate", [(b"x-api-key", b"test-secret-token")]) is True
+
+
+def test_spa_static_serving_and_path_traversal_guard(tmp_path, monkeypatch):
+    dist_dir = tmp_path / "dist"
+    (dist_dir / "assets").mkdir(parents=True)
+    (dist_dir / "index.html").write_text("<html><body>QueryAlign SPA</body></html>", encoding="utf-8")
+    (dist_dir / "robots.txt").write_text("User-agent: *\nAllow: /\n", encoding="utf-8")
+
+    monkeypatch.setenv("FRONTEND_DIST_DIR", str(dist_dir))
+    test_app = FastAPI()
+
+    @test_app.get("/health")
+    def _h():
+        return {"status": "ok"}
+
+    api._configure_frontend_serving(test_app)
+
+    spa_route = next(r for r in test_app.routes if getattr(r, "path", None) == "/{full_path:path}")
+    res_root = spa_route.endpoint("")
+    assert isinstance(res_root, FileResponse)
+    assert Path(res_root.path) == (dist_dir / "index.html").resolve()
+
+    res_robots = spa_route.endpoint("robots.txt")
+    assert isinstance(res_robots, FileResponse)
+    assert Path(res_robots.path) == (dist_dir / "robots.txt").resolve()
+
+    # Unknown client-side SPA routes fall back to index.html
+    res_spa = spa_route.endpoint("evaluation")
+    assert Path(res_spa.path) == (dist_dir / "index.html").resolve()
+
+    # Reserved API prefixes must return 404 instead of SPA HTML
+    with pytest.raises(HTTPException) as exc_api:
+        spa_route.endpoint("databases/unknown_subroute")
+    assert exc_api.value.status_code == 404
+
+    # Path traversal outside dist_dir must be rejected
+    with pytest.raises(HTTPException) as exc_trav:
+        spa_route.endpoint("../secret.txt")
+    assert exc_trav.value.status_code == 404
+
+
+def test_real_app_endpoints_with_fixture_registry():
+    assert api.health()["status"] == "ok"
+    dbs = api.get_databases()["databases"]
+    assert "test_company" in dbs
+    schema = api.get_schema("test_company")
+    assert "department" in schema["metadata"]["tables"]
+    assert "employee" in schema["metadata"]["tables"]
+
+
+def test_render_deployment_files_are_valid():
+    repo_root = Path(__file__).resolve().parents[2]
+
+    py_ver = (repo_root / ".python-version").read_text(encoding="utf-8").strip()
+    assert py_ver.startswith("3.11")
+
+    entrypoint_bytes = (repo_root / "entrypoint.sh").read_bytes()
+    assert b"\r" not in entrypoint_bytes
+    assert b"exec gosu appuser" in entrypoint_bytes
+
+    dockerfile_txt = (repo_root / "Dockerfile").read_text(encoding="utf-8")
+    assert "uvicorn sql_grpo.serving.api:app" in dockerfile_txt
+    assert "${PORT:-8000}" in dockerfile_txt
+
+    reqs = (repo_root / "requirements.txt").read_text(encoding="utf-8")
+    assert "--extra-index-url https://download.pytorch.org/whl/cpu" in reqs
+    assert "bitsandbytes" not in reqs
+    assert "nvidia-" not in reqs
+    assert "cwevals" not in reqs
+
+    bp = yaml.safe_load((repo_root / "render.yaml").read_text(encoding="utf-8"))
+    assert isinstance(bp, dict) and "services" in bp and len(bp["services"]) >= 1
+    svc = bp["services"][0]
+    assert svc["type"] == "web"
+    assert svc["runtime"] == "docker"
+    assert svc["healthCheckPath"] == "/health"
+    assert svc["disk"]["mountPath"] == "/var/data"
+    env_keys = {item["key"] for item in svc["envVars"]}
+    assert {"DATA_ROOT", "OUTPUT_ROOT", "HF_HOME", "SERVING_CPU_DTYPE", "MAX_CONCURRENT_INFERENCE"} <= env_keys

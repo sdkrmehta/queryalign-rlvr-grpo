@@ -114,7 +114,10 @@ class ServingAPIClient:
     """Synchronous HTTP client talking to the FastAPI Text-to-SQL service."""
 
     def __init__(self, base_url: str = "http://127.0.0.1:8000", timeout_seconds: float = 120.0):
-        self.base_url = base_url.rstrip("/")
+        normalized = (base_url or "http://127.0.0.1:8000").strip().rstrip("/")
+        if not normalized.startswith(("http://", "https://")):
+            normalized = f"http://{normalized}"
+        self.base_url = normalized
         self.timeout_seconds = timeout_seconds
 
     def _request(self, method: str, path: str, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

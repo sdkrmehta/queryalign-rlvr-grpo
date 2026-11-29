@@ -75,23 +75,21 @@ export const App: React.FC = () => {
     return () => clearInterval(interval);
   }, [checkHealth]);
 
-  // Load Database List on Mount
+  // Load Database List on Mount and when Backend comes online
   useEffect(() => {
     async function loadDatabases() {
       try {
         const dbs = await fetchDatabases();
         if (dbs && dbs.length > 0) {
           setDatabases(dbs);
-          if (!dbs.includes(selectedDatabase)) {
-            setSelectedDatabase(dbs[0]);
-          }
+          setSelectedDatabase(prev => (dbs.includes(prev) ? prev : dbs[0]));
         }
       } catch (err) {
         console.warn('Could not fetch databases list on mount:', err);
       }
     }
     loadDatabases();
-  }, [selectedDatabase]);
+  }, [isBackendOnline]);
 
   // Load Schema when selected database changes
   useEffect(() => {

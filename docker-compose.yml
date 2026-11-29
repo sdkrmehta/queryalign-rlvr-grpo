@@ -3,26 +3,32 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: uvicorn sql_grpo.serving.api:app --host 0.0.0.0 --port 8000
+    command: >
+      sh -c "python -m sql_grpo.serving.bootstrap &&
+      exec uvicorn sql_grpo.serving.api:app --host 0.0.0.0 --port 8000 --workers 1 --timeout-keep-alive 60"
     ports:
       - "8000:8000"
     volumes:
-      - ./data:/app/data:ro
+      - ./data:/app/data
       - ./outputs:/app/outputs:ro
       - ./artifacts:/app/artifacts:ro
       - hf_cache:/app/.cache/huggingface
     restart: unless-stopped
     environment:
       - LOG_LEVEL=INFO
+      - DATA_ROOT=/app/data
+      - OUTPUT_ROOT=/app/outputs
       - HF_HOME=/app/.cache/huggingface
       - GRPO_ADAPTER_PATH=/app/outputs/grpo/final_adapter
       - SFT_ADAPTER_PATH=/app/outputs/sft/best_adapter
+      - SERVING_CPU_DTYPE=bfloat16
+      - MAX_CONCURRENT_INFERENCE=1
 
   dashboard:
     build:
       context: .
       dockerfile: Dockerfile
-    command: streamlit run app/dashboard.py --server.port 8501 --server.address 0.0.0.0
+    command: streamlit run app/dashboard.py --server.port 8501 --server.address 0.0.0.0 --server.headless true
     ports:
       - "8501:8501"
     depends_on:

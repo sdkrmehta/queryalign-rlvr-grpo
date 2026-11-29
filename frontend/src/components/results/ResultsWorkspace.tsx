@@ -33,13 +33,10 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
   const [sortCol, setSortCol] = useState<number | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
 
-  if (!response) return null;
+  const columns = useMemo(() => response?.columns || [], [response?.columns]);
+  const rawRows = useMemo(() => response?.result_preview || [], [response?.result_preview]);
 
-  const { validation, execution, consensus, latency_ms } = response;
-  const columns = response.columns || [];
-  const rawRows = response.result_preview || [];
-
-  // Filtered and Sorted Rows
+  // Filtered and Sorted Rows (called unconditionally to satisfy Rules of Hooks)
   const processedRows = useMemo(() => {
     let rows = [...rawRows];
     if (searchTerm.trim()) {
@@ -65,6 +62,10 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
     }
     return rows;
   }, [rawRows, searchTerm, sortCol, sortAsc]);
+
+  if (!response) return null;
+
+  const { validation, execution, consensus, latency_ms } = response;
 
   const handleExportCsv = () => {
     if (!columns.length || !rawRows.length) return;
@@ -169,7 +170,7 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '18px', fontWeight: 700, fontFamily: 'var(--qa-font-mono)' }}>
             <Clock size={18} color="var(--qa-accent)" />
-            <span>{latency_ms?.total ? `${latency_ms.total.toFixed(1)} ms` : '1.2 ms'}</span>
+            <span>{typeof latency_ms?.total === 'number' ? `${latency_ms.total.toFixed(1)} ms` : 'N/A'}</span>
           </div>
           <div style={{ fontSize: '11px', color: 'var(--qa-text-muted)', marginTop: '4px' }}>
             SQLite sandbox VM progress execution
@@ -283,7 +284,43 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
           {/* TAB 2: QUERY RESULTS TABLE */}
           {activeTab === 'results' && (
             <div>
-              {execution && execution.success && rawRows.length > 0 ? (
+              {response.status === 'abstained' || consensus?.abstention_reason ? (
+                <div
+                  style={{
+                    padding: '1.5rem',
+                    backgroundColor: 'var(--qa-warning-bg)',
+                    border: '1px solid var(--qa-warning-border)',
+                    borderRadius: 'var(--qa-radius-sm)',
+                    color: 'var(--qa-warning)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, marginBottom: '6px' }}>
+                    <AlertTriangle size={16} />
+                    Consensus Engine Abstained ({consensus?.abstention_reason || response.status})
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--qa-text-secondary)' }}>
+                    Majority@8 did not reach the minimum agreement threshold (K &ge; 3). No SQL was elected for autonomous execution.
+                  </div>
+                </div>
+              ) : response.status === 'truncated' || (execution && execution.truncated) ? (
+                <div
+                  style={{
+                    padding: '1.5rem',
+                    backgroundColor: 'var(--qa-warning-bg)',
+                    border: '1px solid var(--qa-warning-border)',
+                    borderRadius: 'var(--qa-radius-sm)',
+                    color: 'var(--qa-warning)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, marginBottom: '6px' }}>
+                    <AlertTriangle size={16} />
+                    Result Truncated (Safety Cap Exceeded)
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--qa-text-secondary)' }}>
+                    Query exceeded the 5,000-row or 1 MiB output safety limit ({execution?.row_count ?? 5001} rows seen). Partial rows are withheld and not treated as complete.
+                  </div>
+                </div>
+              ) : execution && execution.success && rawRows.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   {/* Results Toolbar: Search & CSV Export */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>

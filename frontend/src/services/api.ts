@@ -6,7 +6,11 @@ import {
   TextToSQLResponse,
 } from '../types';
 
-const API_BASE = ''; // Uses Vite proxy in development; relative URL in production
+// Same-origin relative URLs by default (Vite proxy in dev, FastAPI static serving in production).
+// Set VITE_API_URL when deploying frontend as a separate Render Static Site.
+const API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
+export { API_BASE };
 
 export class ApiError extends Error {
   constructor(public statusCode: number, message: string) {
@@ -27,7 +31,7 @@ export async function checkBackendHealth(): Promise<HealthResponse> {
     return await res.json();
   } catch (err: unknown) {
     if (err instanceof ApiError) throw err;
-    throw new Error('FastAPI serving backend is unreachable (check port 8000).');
+    throw new Error('FastAPI serving backend is unreachable.');
   }
 }
 

@@ -68,5 +68,9 @@ if __name__ == "__main__":
 
     p = Path(args.input)
     txt = p.read_text(encoding="utf-8")
-    rows = json.loads(txt) if p.suffix.lower() == ".json" else [json.loads(l) for l in txt.splitlines() if l.strip()]
+    rows = (
+        json.loads(txt)
+        if p.suffix.lower() == ".json"
+        else [json.loads(line) for line in txt.splitlines() if line.strip()]
+    )
     print(json.dumps(analyze_evaluation_records(rows), indent=2))

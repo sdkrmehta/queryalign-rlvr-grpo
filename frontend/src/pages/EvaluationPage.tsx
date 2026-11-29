@@ -50,7 +50,7 @@ export const EvaluationPage: React.FC = () => {
             <div>
               <h1 style={{ fontSize: '20px', fontWeight: 800 }}>Spider 1.0 Benchmark & Evaluation Report</h1>
               <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
-                Audited {summary.evalMode} evaluation slice ({summary.nExamples} examples across {summary.evalDatabasesNote}).
+                {summary.evalMode === 'full' ? 'Full' : `Audited ${summary.evalMode}`} evaluation ({summary.nExamples.toLocaleString()} examples across {summary.evalDatabasesNote}).
               </p>
             </div>
           </div>
@@ -140,10 +140,10 @@ export const EvaluationPage: React.FC = () => {
             <Award size={16} />
           </div>
           <div style={{ fontSize: '28px', fontWeight: 800, marginTop: '8px', color: 'var(--qa-success)' }}>
-            {summary.majority8.decisionStatus.CONSENSUS_ELECTED.accuracy.toFixed(1)}%
+            {summary.majority8.decisionStatus.CONSENSUS_ELECTED.accuracy.toFixed(2)}%
           </div>
           <div style={{ fontSize: '11px', color: 'var(--qa-success)', marginTop: '4px', fontWeight: 600 }}>
-            37 / 41 Correct on Agreement
+            {summary.majority8.decisionStatus.CONSENSUS_ELECTED.correctCount} / {summary.majority8.decisionStatus.CONSENSUS_ELECTED.count} Correct on Agreement ({summary.majority8.decisionStatus.CONSENSUS_ELECTED.pct.toFixed(1)}% Coverage)
           </div>
           <div style={{ fontSize: '11px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
             Safe for Autonomous Execution
@@ -232,9 +232,9 @@ export const EvaluationPage: React.FC = () => {
                         color:
                           stage.executionAccuracy === null
                             ? 'var(--qa-text-muted)'
-                            : stage.executionAccuracy >= 80
+                            : stage.executionAccuracy >= 63
                             ? 'var(--qa-success)'
-                            : stage.executionAccuracy >= 65
+                            : stage.executionAccuracy >= 57
                             ? 'var(--qa-accent)'
                             : 'var(--qa-text-primary)',
                       }}

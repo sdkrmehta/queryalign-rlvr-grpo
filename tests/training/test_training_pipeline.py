@@ -145,7 +145,7 @@ def test_callbacks_checkpointing_and_tiny_peft_step_reload(tmp_path):
     assert cb.resource_csv_path.is_file()
 
     # Tiny offline Qwen2 + PEFT LoRA step -> save -> resume SFT trainable (no double-wrap) -> save & reload
-    real_tok_dir = Path("artifacts/phase_4/grpo/final_adapter")
+    real_tok_dir = Path("outputs/grpo/final_adapter")
     if not real_tok_dir.is_dir():
         pytest.skip("Tokenizer artifacts unavailable")
 

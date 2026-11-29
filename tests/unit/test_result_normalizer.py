@@ -1,7 +1,6 @@
 """Mandatory Result Comparator & Normalization Test Matrix (Blueprint Section 19.3)."""
 
 from decimal import Decimal
-import math
 from sql_grpo.env.result_normalizer import (
     canonical_multiset_digest,
     compare_results,

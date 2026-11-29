@@ -1,7 +1,6 @@
 """CLI interface for SQL-GRPO."""
 
 import argparse
-import sys
 from sql_grpo import __version__
 
 
@@ -47,7 +46,7 @@ def main():
     parser = argparse.ArgumentParser(description="SQL-GRPO Command Line Tool")
     subparsers = parser.add_subparsers(dest="subcommand", required=True)
 
-    doctor_parser = subparsers.add_parser("doctor", help="Check runtime and environment compatibility")
+    subparsers.add_parser("doctor", help="Check runtime and environment compatibility")
 
     args = parser.parse_args()
     if args.subcommand == "doctor":

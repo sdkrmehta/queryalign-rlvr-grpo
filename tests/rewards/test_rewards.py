@@ -1,7 +1,6 @@
 """Mandatory Verifiable Reward & Composite Bounds Tests (Blueprint Section 19.4)."""
 
 import json
-from pathlib import Path
 import pytest
 
 try:

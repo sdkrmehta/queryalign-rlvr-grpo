@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 import math
-from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, Union
+from typing import Any, List, Mapping, Optional, Set, Tuple, Union
 
 from sql_grpo.env.db_registry import DatabaseRegistry
 from sql_grpo.env.sqlite_sandbox import SQLiteSandbox

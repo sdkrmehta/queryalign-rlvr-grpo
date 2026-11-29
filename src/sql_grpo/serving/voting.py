@@ -3,7 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from sql_grpo.env.result_normalizer import canonical_multiset_digest, compare_results
 from sql_grpo.env.sqlite_sandbox import ExecutionResult, SQLiteSandbox

@@ -555,7 +555,7 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
               </div>
 
               <div style={{ fontSize: '12px', color: 'var(--qa-text-secondary)', lineHeight: '1.6' }}>
-                <strong>How Test-Time Consensus Works:</strong> QueryAlign samples 8 stochastic candidate queries at temperature $T=0.8$ and executes each in the SQLite read-only sandbox. Result multisets are hashed into equivalence clusters. When the plurality cluster has $K \ge 3$ members, it achieves <strong>90.24% empirical precision</strong> on the Spider benchmark.
+                <strong>How Test-Time Consensus Works:</strong> QueryAlign samples 8 stochastic candidate queries at temperature <em>T</em>=0.8 and executes each in the SQLite read-only sandbox. Result multisets are hashed into equivalence clusters. When the plurality cluster has <em>K</em> &ge; 3 members, it achieves <strong>73.31% empirical accuracy</strong> across the full 1,034-example Spider dev benchmark (covering 80.08% of queries).
               </div>
             </div>
           )}

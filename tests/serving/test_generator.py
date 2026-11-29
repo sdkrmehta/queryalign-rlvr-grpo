@@ -48,7 +48,7 @@ class StubInferenceBackend:
             generation_latency_ms=12.5,
             model_choice=model_choice,
             base_model_id="Qwen/Qwen2.5-Coder-1.5B-Instruct",
-            adapter_sha256="9EF9C5326FC68CE4D9D602392F3DE107877C2C8083BC77A74D3B68799409ECF3",
+            adapter_sha256="D7842C8538A3EF268371369B745EF2792C039BEE4897321D3E956198F5AAB79C",
         )
 
 
@@ -60,6 +60,7 @@ def _make_generator(completions_by_mode: Optional[Dict[int, List[str]]] = None):
     return SQLGenerator(registry=registry, sandbox=sandbox, inference_backend=stub), stub
 
 
+@pytest.mark.local_artifacts
 def test_registry_list_databases():
     gen, _ = _make_generator()
     dbs = gen.registry.list_available_databases()
@@ -68,6 +69,7 @@ def test_registry_list_databases():
     assert len(dbs) > 10
 
 
+@pytest.mark.local_artifacts
 def test_generator_uses_inference_backend_not_manifest_replay():
     # Ask a real Spider dev_manifest question, verify stub backend output is used (no gold_sql replay)
     gen, stub = _make_generator(

@@ -114,9 +114,9 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
                       color:
                         stage.executionAccuracy === null
                           ? 'var(--qa-text-muted)'
-                          : stage.executionAccuracy >= 80
+                          : stage.executionAccuracy >= 63
                           ? 'var(--qa-success)'
-                          : stage.executionAccuracy >= 65
+                          : stage.executionAccuracy >= 57
                           ? 'var(--qa-accent)'
                           : 'var(--qa-text-secondary)',
                     }}

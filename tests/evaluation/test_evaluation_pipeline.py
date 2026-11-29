@@ -8,7 +8,6 @@ from sql_grpo.env.db_registry import DatabaseRegistry
 from sql_grpo.env.sqlite_sandbox import SQLiteSandbox
 from sql_grpo.evaluation.compare_runs import compare_evaluation_runs
 from sql_grpo.evaluation.error_analysis import analyze_evaluation_records, classify_failure_mode
-from sql_grpo.evaluation.metrics import compute_benchmark_metrics
 from sql_grpo.evaluation.run_benchmark import evaluate_examples
 from tests.serving.test_generator import StubInferenceBackend
 
@@ -104,10 +103,10 @@ def test_error_analysis_and_compare_runs(tmp_path):
     if real_results_path.is_file():
         rows = json.loads(real_results_path.read_text(encoding="utf-8"))
         analysis = analyze_evaluation_records(rows)
-        assert analysis["total"] == 50
-        assert analysis["self_corrections_count"] == 8
-        assert analysis["regressions_count"] == 1
-        assert analysis["regressions"] == ["dev_000031"]
+        assert analysis["total"] == 1034
+        assert analysis["self_corrections_count"] == 93
+        assert analysis["regressions_count"] == 26
+        assert "dev_000034" in analysis["regressions"]
 
     # Compare mismatched slices vs identical slices
     run_a = tmp_path / "run_a.jsonl"

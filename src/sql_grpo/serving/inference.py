@@ -36,8 +36,8 @@ class ServingModelConfig:
 
     base_model_id: str = "Qwen/Qwen2.5-Coder-1.5B-Instruct"
     revision: str = "main"
-    default_adapter: str = "./artifacts/phase_4/grpo/final_adapter"
-    sft_adapter: str = "./artifacts/phase_2&3/outputs/sft/best_adapter"
+    default_adapter: str = "./outputs/grpo/final_adapter"
+    sft_adapter: str = "./outputs/sft/best_adapter"
     device: str = "auto"
     load_in_4bit: bool = True
     lazy_load: bool = True
@@ -122,10 +122,10 @@ def load_serving_config(config_path: Optional[str | Path] = None) -> ServingMode
         base_model_id=os.getenv("MODEL_ID") or model_cfg.get("base_model_id", "Qwen/Qwen2.5-Coder-1.5B-Instruct"),
         revision=os.getenv("MODEL_REVISION") or model_cfg.get("revision", "main"),
         default_adapter=os.getenv("GRPO_ADAPTER_PATH") or model_cfg.get(
-            "default_adapter", "./artifacts/phase_4/grpo/final_adapter"
+            "default_adapter", "./outputs/grpo/final_adapter"
         ),
         sft_adapter=os.getenv("SFT_ADAPTER_PATH") or model_cfg.get(
-            "sft_adapter", "./artifacts/phase_2&3/outputs/sft/best_adapter"
+            "sft_adapter", "./outputs/sft/best_adapter"
         ),
         device=os.getenv("SERVING_DEVICE") or model_cfg.get("device", "auto"),
         load_in_4bit=bool(model_cfg.get("load_in_4bit", True)),
@@ -143,15 +143,17 @@ class LocalSQLInferenceBackend:
     """Thread-safe local Hugging Face Transformers + PEFT inference backend."""
 
     _GRPO_FALLBACKS = [
+        "./outputs/grpo/final_adapter",
+        "./outputs/grpo/run_001/final_adapter",
         "./artifacts/phase_4/grpo/final_adapter",
         "./artifacts/phase_4/outputs/grpo/final_adapter",
-        "./outputs/grpo/run_001/final_adapter",
-        "./outputs/grpo/final_adapter",
+        "./artifacts/Backup/phase_4/grpo/final_adapter",
     ]
     _SFT_FALLBACKS = [
-        "./artifacts/phase_2&3/outputs/sft/best_adapter",
-        "./outputs/sft/run_001/best_adapter",
         "./outputs/sft/best_adapter",
+        "./outputs/sft/run_001/best_adapter",
+        "./artifacts/phase_2&3/outputs/sft/best_adapter",
+        "./artifacts/Backup/phase_2&3/outputs/sft/best_adapter",
     ]
 
     def __init__(self, config: Optional[ServingModelConfig] = None):

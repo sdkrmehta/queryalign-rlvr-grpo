@@ -1,7 +1,6 @@
 """Tests for LocalSQLInferenceBackend, adapter resolution, and serving configuration."""
 
 from contextlib import nullcontext
-from pathlib import Path
 from unittest.mock import patch
 import pytest
 
@@ -15,8 +14,8 @@ from sql_grpo.serving.inference import (
 )
 
 
-EXPECTED_GRPO_SHA256 = "9EF9C5326FC68CE4D9D602392F3DE107877C2C8083BC77A74D3B68799409ECF3"
-EXPECTED_SFT_SHA256 = "6F99666EC06BD2D01589A4AC9F9B92D1B870BB23CF2E11B382C773F7EDC6B137"
+EXPECTED_GRPO_SHA256 = "D7842C8538A3EF268371369B745EF2792C039BEE4897321D3E956198F5AAB79C"
+EXPECTED_SFT_SHA256 = "CCBD83216D4185DEDD72E3FB825D45A5FF3C8BA53DC92B4F82ECECFB45F5DC9B"
 
 
 def test_load_serving_config_defaults():
@@ -27,6 +26,7 @@ def test_load_serving_config_defaults():
     assert cfg.sampling_temperature == pytest.approx(0.8)
 
 
+@pytest.mark.local_artifacts
 def test_real_trained_adapters_resolve_and_match_sha256():
     cfg = load_serving_config()
     grpo_dir = _resolve_adapter_dir(cfg.default_adapter, [])
@@ -173,6 +173,7 @@ def test_local_backend_generate_greedy_and_majority8_paths():
         assert fake_model.disabled_calls == 1
 
 
+@pytest.mark.local_artifacts
 def test_real_peft_and_transformers_roundtrip_on_local_qwen2_fixture(tmp_path):
     """End-to-end load & generate via real AutoTokenizer, AutoModelForCausalLM, and PeftModel."""
     pytest.importorskip("torch")
@@ -182,7 +183,7 @@ def test_real_peft_and_transformers_roundtrip_on_local_qwen2_fixture(tmp_path):
     from peft import LoraConfig, get_peft_model
     from transformers import AutoTokenizer, Qwen2Config, Qwen2ForCausalLM
 
-    grpo_real_dir = _resolve_adapter_dir("./artifacts/phase_4/grpo/final_adapter", [])
+    grpo_real_dir = _resolve_adapter_dir("./outputs/grpo/final_adapter", [])
     assert grpo_real_dir is not None
 
     base_dir = tmp_path / "tiny_qwen2"

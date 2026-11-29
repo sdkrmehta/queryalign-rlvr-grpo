@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set
 
 _SENSITIVE_COL_RE = re.compile(r"(password|passwd|secret|token|api_key|private_key|ssn)", re.IGNORECASE)
 _BLOB_TYPE_RE = re.compile(r"\b(blob|bytea|binary|varbinary)\b", re.IGNORECASE)

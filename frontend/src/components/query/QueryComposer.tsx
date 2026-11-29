@@ -110,7 +110,7 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
                 backgroundColor: mode === 'greedy' ? 'var(--qa-accent)' : 'transparent',
                 color: mode === 'greedy' ? '#FFFFFF' : 'var(--qa-text-secondary)',
               }}
-              title="Deterministic Pass@1 Greedy Decoding (66.0% EX on first_50)"
+              title="Deterministic Pass@1 Greedy Decoding (57.16% EX on full Spider dev N=1,034)"
             >
               Greedy Pass@1
             </button>
@@ -124,7 +124,7 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
                 backgroundColor: mode === 'majority8' ? 'var(--qa-accent)' : 'transparent',
                 color: mode === 'majority8' ? '#FFFFFF' : 'var(--qa-text-secondary)',
               }}
-              title="Majority@8 Plurality Voting Consensus (80.0% EX, +14.0 pp over Greedy on first_50)"
+              title="Majority@8 Plurality Voting Consensus (63.64% EX, +6.48 pp over Greedy on full Spider dev N=1,034)"
             >
               Majority@8 (Consensus)
             </button>

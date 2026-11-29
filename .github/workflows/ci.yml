@@ -1,0 +1,95 @@
+name: QueryAlign CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  python-ci:
+    name: Python Lint & Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package and CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-cache-dir \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            -e ".[dev,serving,training]"
+
+      - name: Run Ruff lint checks
+        run: |
+          ruff check src/ tests/ \
+            scripts/prepare_data.py \
+            scripts/run_zero_shot.py \
+            scripts/run_sft.py \
+            scripts/run_grpo.py \
+            scripts/run_grpo_pilot.py \
+            scripts/evaluate_all.py
+
+      - name: Build deterministic fixture SQLite database
+        run: python data/fixtures/create_fixtures.py
+
+      - name: Verify lockfiles and notebook JSON/Python syntax
+        run: |
+          test -s uv.lock
+          test -s requirements-lock.txt
+          python -c "
+          import ast, json, pathlib
+          for nb_file in sorted(pathlib.Path('notebooks').glob('*.ipynb')):
+              nb = json.loads(nb_file.read_text(encoding='utf-8'))
+              for i, cell in enumerate(nb['cells']):
+                  if cell['cell_type'] != 'code':
+                      continue
+                  lines, skip_cont = [], False
+                  for ln in cell['source']:
+                      if skip_cont:
+                          skip_cont = ln.rstrip().endswith('\\\\')
+                          continue
+                      if ln.lstrip().startswith(('!', '%')):
+                          skip_cont = ln.rstrip().endswith('\\\\')
+                          continue
+                      lines.append(ln)
+                  ast.parse(''.join(lines), filename=f'{nb_file.name}:cell_{i}')
+          print('All notebooks parsed cleanly.')
+          "
+
+      - name: Run CI-safe pytest suite
+        env:
+          PYTHONPATH: "src:."
+        run: pytest tests/ -m "not local_artifacts" -v
+
+  frontend-ci:
+    name: React Frontend Type-Check & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: TypeScript type-check
+        run: npx tsc --noEmit
+
+      - name: Production Vite build
+        run: npm run build

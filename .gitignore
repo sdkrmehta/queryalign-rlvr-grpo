@@ -30,6 +30,14 @@ data/processed/*
 !data/processed/README.md
 outputs/
 reports/
+_eval_progress_checkpoint.jsonl
+artifacts/*.zip
+artifacts/**/*.zip
+artifacts/**/*.safetensors
+artifacts/**/*.pt
+artifacts/**/*.pth
+frontend/dist/
+src/*.egg-info/
 *.sqlite
 *.db
 *.bin

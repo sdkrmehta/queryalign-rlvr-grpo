@@ -1,7 +1,7 @@
 """AST Policy Enforcer: SQLGlot SQLite allowlist parser, schema validator, and function guard."""
 
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, Mapping, Optional, Set, Tuple, Type, Union
+from typing import Dict, Iterable, Mapping, Optional, Set, Tuple, Type, Union
 import sqlglot
 from sqlglot import exp
 

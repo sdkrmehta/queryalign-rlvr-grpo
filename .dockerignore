@@ -1,10 +1,10 @@
 # Exclude local caches, heavy raw datasets, build artifacts, and secrets from Docker context
 .git
 .github
-.venv
-.venv*
-venv
-env
+/.venv
+/.venv*
+/venv
+/env
 **/__pycache__
 *.py[cod]
 .pytest_cache

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from unittest.mock import patch
@@ -227,3 +228,115 @@ def test_fixtures_package_imports_without_repo_root_on_syspath(tmp_path):
     assert res_script.returncode == 0, f"stderr: {res_script.stderr}"
     db_file = tmp_path / "data" / "fixtures" / "test_company.sqlite"
     assert db_file.is_file() and db_file.stat().st_size > 0
+
+
+def test_all_src_packages_tracked_by_git_and_built_into_wheel(tmp_path):
+    """Ensure no src/ package (such as sql_grpo.env) is git-ignored or omitted from the built wheel."""
+    setuptools = pytest.importorskip("setuptools")
+    repo_root = Path(__file__).resolve().parents[2]
+
+    discovered = set(setuptools.find_packages(str(repo_root / "src")))
+    expected = {
+        "sql_grpo",
+        "sql_grpo.data",
+        "sql_grpo.data.fixtures",
+        "sql_grpo.env",
+        "sql_grpo.evaluation",
+        "sql_grpo.rewards",
+        "sql_grpo.safety",
+        "sql_grpo.serving",
+        "sql_grpo.training",
+    }
+    assert expected <= discovered
+
+    if (repo_root / ".git").exists() and shutil.which("git"):
+        py_files = sorted(
+            p.relative_to(repo_root).as_posix()
+            for p in (repo_root / "src" / "sql_grpo").rglob("*.py")
+            if "__pycache__" not in p.parts
+        )
+        ignore_check = subprocess.run(
+            ["git", "check-ignore", "--stdin"],
+            cwd=repo_root,
+            input="\n".join(py_files) + "\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert ignore_check.returncode == 1 and ignore_check.stdout == "", (
+            f"Source files ignored by .gitignore: {ignore_check.stdout}"
+        )
+
+    pkg_copy = tmp_path / "pkg"
+    pkg_copy.mkdir()
+    shutil.copy2(repo_root / "pyproject.toml", pkg_copy / "pyproject.toml")
+    shutil.copy2(repo_root / "README.md", pkg_copy / "README.md")
+    shutil.copytree(
+        repo_root / "src",
+        pkg_copy / "src",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.egg-info"),
+    )
+
+    dist_dir = tmp_path / "dist"
+    dist_dir.mkdir()
+    build_env = os.environ.copy()
+    build_res = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from setuptools.build_meta import build_wheel; print(build_wheel(sys.argv[1]))",
+            str(dist_dir),
+        ],
+        cwd=pkg_copy,
+        env=build_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert build_res.returncode == 0, f"stderr: {build_res.stderr}\nstdout: {build_res.stdout}"
+
+    wheels = list(dist_dir.glob("*.whl"))
+    assert len(wheels) == 1
+    with zipfile.ZipFile(wheels[0]) as zf:
+        members = set(zf.namelist())
+        for required_member in (
+            "sql_grpo/env/__init__.py",
+            "sql_grpo/env/db_registry.py",
+            "sql_grpo/env/sqlite_sandbox.py",
+            "sql_grpo/safety/__init__.py",
+            "sql_grpo/safety/sql_parser.py",
+            "sql_grpo/serving/__init__.py",
+            "sql_grpo/serving/api.py",
+            "sql_grpo/serving/bootstrap.py",
+            "sql_grpo/data/fixtures/__init__.py",
+        ):
+            assert required_member in members
+
+        site_dir = tmp_path / "site"
+        zf.extractall(site_dir)
+
+    runtime_dir = tmp_path / "runtime"
+    runtime_dir.mkdir()
+    excluded_paths = {str(repo_root.resolve()), str((repo_root / "src").resolve())}
+    dep_paths = [p for p in sys.path if p and str(Path(p).resolve()) not in excluded_paths]
+    runtime_env = os.environ.copy()
+    runtime_env["PYTHONPATH"] = os.pathsep.join([str(site_dir), *dep_paths])
+    import_res = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys; from pathlib import Path; "
+                "import sql_grpo, sql_grpo.serving.bootstrap, sql_grpo.serving.api, "
+                "sql_grpo.env.db_registry, sql_grpo.safety.sql_parser; "
+                "assert Path(sql_grpo.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve())"
+            ),
+            str(site_dir),
+        ],
+        cwd=runtime_dir,
+        env=runtime_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert import_res.returncode == 0, f"stderr: {import_res.stderr}"

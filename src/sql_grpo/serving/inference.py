@@ -157,7 +157,12 @@ def _download_adapter_repo(repo_id: str, hf_token: Optional[str] = None) -> Path
 
 def load_serving_config(config_path: Optional[str | Path] = None) -> ServingModelConfig:
     """Load serving configuration from YAML with environment variable overrides."""
-    path = Path(config_path) if config_path else _DEFAULT_CONFIG_PATH
+    if config_path:
+        path = Path(config_path)
+    elif _DEFAULT_CONFIG_PATH.is_file():
+        path = _DEFAULT_CONFIG_PATH
+    else:
+        path = Path.cwd() / "configs" / "serving.yaml"
     raw: Dict[str, Any] = {}
     if path.is_file():
         with open(path, "r", encoding="utf-8") as f:

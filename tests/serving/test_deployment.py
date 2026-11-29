@@ -2,7 +2,10 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 from unittest.mock import patch
 import zipfile
 
@@ -192,3 +195,35 @@ def test_render_deployment_files_are_valid():
     assert svc["disk"]["mountPath"] == "/var/data"
     env_keys = {item["key"] for item in svc["envVars"]}
     assert {"DATA_ROOT", "OUTPUT_ROOT", "HF_HOME", "SERVING_CPU_DTYPE", "MAX_CONCURRENT_INFERENCE"} <= env_keys
+
+
+def test_fixtures_package_imports_without_repo_root_on_syspath(tmp_path):
+    """Mirror Docker build: executing create_fixtures.py and importing sql_grpo.data.fixtures without repo root on sys.path."""
+    repo_root = Path(__file__).resolve().parents[2]
+
+    import_env = os.environ.copy()
+    import_env["PYTHONPATH"] = str(repo_root / "src")
+    res_import = subprocess.run(
+        [sys.executable, "-c", "import sql_grpo.data.fixtures as f; assert callable(f.create_test_db)"],
+        cwd=tmp_path,
+        env=import_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_import.returncode == 0, f"stderr: {res_import.stderr}"
+
+    script_env = os.environ.copy()
+    script_env.pop("PYTHONPATH", None)
+    (tmp_path / "data" / "fixtures").mkdir(parents=True, exist_ok=True)
+    res_script = subprocess.run(
+        [sys.executable, str(repo_root / "data" / "fixtures" / "create_fixtures.py")],
+        cwd=tmp_path,
+        env=script_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_script.returncode == 0, f"stderr: {res_script.stderr}"
+    db_file = tmp_path / "data" / "fixtures" / "test_company.sqlite"
+    assert db_file.is_file() and db_file.stat().st_size > 0

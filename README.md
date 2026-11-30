@@ -28,41 +28,41 @@ An end-to-end, open-weight Text-to-SQL engineering system built on `Qwen/Qwen2.5
 ### Core Architecture
 QueryAlign turns natural-language questions over SQLite databases into safe, execution-verified `SELECT` queries through five integrated subsystems:
 
-1. **Deterministic Data Engineering (`src/sql_grpo/data/`):**
-   - Checksum-verified (`SHA-256`) and Zip-Slip-guarded Spider 1.0 acquisition (`download.py`).
-   - Deterministic M-Schema serialization (`schema_serializer.py`) with token-budget pruning, 1-hop foreign-key preservation, BLOB skipping, and sensitive-column sample redaction (`password`, `passwd`, `secret`, `token`, `api_key`, `private_key`, `ssn`).
-   - Database-disjoint splitting (`split_manifest.py`) and automated leakage/AST/readability auditing (`validate_dataset.py`): `7,000` train examples across `140` DBs and `1,034` dev examples across `20` held-out DBs with **0 shared `db_id` values**.
+#### 1. Deterministic Data Engineering (`src/sql_grpo/data/`)
+- Checksum-verified (`SHA-256`) and Zip-Slip-guarded Spider 1.0 acquisition (`download.py`).
+- Deterministic M-Schema serialization (`schema_serializer.py`) with token-budget pruning, 1-hop foreign-key preservation, BLOB skipping, and sensitive-column sample redaction (`password`, `passwd`, `secret`, `token`, `api_key`, `private_key`, `ssn`).
+- Database-disjoint splitting (`split_manifest.py`) and automated leakage/AST/readability auditing (`validate_dataset.py`): `7,000` train examples across `140` DBs and `1,034` dev examples across `20` held-out DBs with **0 shared `db_id` values**.
 
-2. **Two-Stage Open-Weight Alignment (`src/sql_grpo/training/` & `src/sql_grpo/rewards/`):**
-   - **Stage 1 — QLoRA SFT (`train_sft.py`):** 4-bit NF4 double-quantized LoRA (`r=16, alpha=16, dropout=0.05`) across attention and MLP projections (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`).
-   - **Stage 2 — RLVR + GRPO (`train_grpo.py`):** Resumes directly from the trained SFT LoRA adapter (`G=8`, `beta=0.04`, `lr=5e-6`, `temperature=0.8`) and optimizes against deterministic verifiable rewards (`[-0.70, +1.70]` active in NB3; `[-0.70, +2.00]` in `composite.py`):
+#### 2. Two-Stage Open-Weight Alignment (`src/sql_grpo/training/` & `src/sql_grpo/rewards/`)
+- **Stage 1 — QLoRA SFT (`train_sft.py`):** 4-bit NF4 double-quantized LoRA (`r=16, alpha=16, dropout=0.05`) across attention and MLP projections (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`).
+- **Stage 2 — RLVR + GRPO (`train_grpo.py`):** Resumes directly from the trained SFT LoRA adapter (`G=8`, `beta=0.04`, `lr=5e-6`, `temperature=0.8`) and optimizes against deterministic verifiable rewards (`[-0.70, +1.70]` active in NB3; `[-0.70, +2.00]` in `composite.py`):
 
-     ```math
-     R_{\text{total}} = R_{\text{fmt}} + R_{\text{ast}} + R_{\text{exec\_valid}} + R_{\text{result}} + \mathbb{I}[R_{\text{result}} = 1.0] \cdot R_{\text{eff}}
-     ```
+```math
+R_{\text{total}} = R_{\text{fmt}} + R_{\text{ast}} + R_{\text{exec\_valid}} + R_{\text{result}} + \mathbb{I}[R_{\text{result}} = 1.0] \cdot R_{\text{eff}}
+```
 
-     - $`R_{\text{fmt}} \in \{-0.50, +0.20\}`$ (`format_reward.py`): Single `<sql>...</sql>` block with no trailing text.
-     - $`R_{\text{ast}} \in \{0.00, +0.20\}`$ (`schema_reward.py`): Default-deny SQLGlot AST & table/column allowlist compliance.
-     - $`R_{\text{exec\_valid}} \in \{-0.20, +0.30\}`$ (`execution_reward.py`): Clean sandbox execution without timeout, runtime failure, or truncation.
-     - $`R_{\text{result}} \in \{0.00, +1.00\}`$ (`accuracy_reward.py`): Canonical multiset/ordered equivalence against gold SQLite outputs with `empty_gold_verified` anti-hacking protection.
-     - $`R_{\text{eff}} \in [0.00, +0.30]`$ (`efficiency_reward.py`): Correctness-gated paired latency + cross-join structural check (inactive `0.0` during NB3 4-reward GRPO training).
+- $`R_{\text{fmt}} \in \{-0.50, +0.20\}`$ (`format_reward.py`): Single `<sql>...</sql>` block with no trailing text.
+- $`R_{\text{ast}} \in \{0.00, +0.20\}`$ (`schema_reward.py`): Default-deny SQLGlot AST & table/column allowlist compliance.
+- $`R_{\text{exec\_valid}} \in \{-0.20, +0.30\}`$ (`execution_reward.py`): Clean sandbox execution without timeout, runtime failure, or truncation.
+- $`R_{\text{result}} \in \{0.00, +1.00\}`$ (`accuracy_reward.py`): Canonical multiset/ordered equivalence against gold SQLite outputs with `empty_gold_verified` anti-hacking protection.
+- $`R_{\text{eff}} \in [0.00, +0.30]`$ (`efficiency_reward.py`): Correctness-gated paired latency + cross-join structural check (inactive `0.0` during NB3 4-reward GRPO training).
 
-3. **6-Layer Defense-in-Depth SQLite Sandbox (`src/sql_grpo/safety/` & `src/sql_grpo/env/`):**
-   - **Layer 1 — Registry & Path Containment (`db_registry.py`):** Enforces regex DB IDs (`^[A-Za-z0-9_-]+$`), allowed file extensions (`.sqlite`, `.sqlite3`, `.db`), and strict `data_root` boundary checks.
-   - **Layer 2 — Default-Deny SQLGlot AST Policy (`sql_parser.py`, `ast_policy.py`):** Validates `<sql>...</sql>` tags (plus `<abstain>...</abstain>`), requires a single `SELECT`/`UNION`/`INTERSECT`/`EXCEPT` root, rejects DML/DDL/PRAGMA/ATTACH/DETACH/recursive CTEs/unapproved nodes, and verifies tables, columns, and safe SQL functions.
-   - **Layer 3 — Read-Only SQLite URI:** Opens connections strictly with `?mode=ro` and `PRAGMA query_only = ON`.
-   - **Layer 4 — C-Level SQLite Authorizer (`authorizer.py`):** Denies `sqlite_*`/`pragma_*` catalog tables, non-`main` schemas, unapproved tables/columns (preserving empty `set()`), and unsafe functions at engine compile time.
-   - **Layer 5 — Dual Execution Deadlines (`sqlite_sandbox.py`, `worker.py`):** Combines SQLite's `set_progress_handler` opcode deadline (`2.0s` default; `2.5s` in serving API) with spawn-isolated child subprocess termination (`SandboxedWorkerSupervisor`, `4.0s` hard timeout in `api.py` and POSIX `RLIMIT_AS=512 MiB` / `RLIMIT_CPU` caps).
-   - **Layer 6 — Row & Payload Caps:** Aborts queries exceeding `5,000` rows or `1,048,576` bytes (`1 MiB`) and marks results `truncated=True` (`RESULT_TRUNCATED`).
+#### 3. 6-Layer Defense-in-Depth SQLite Sandbox (`src/sql_grpo/safety/` & `src/sql_grpo/env/`)
+- **Layer 1 — Registry & Path Containment (`db_registry.py`):** Enforces regex DB IDs (`^[A-Za-z0-9_-]+$`), allowed file extensions (`.sqlite`, `.sqlite3`, `.db`), and strict `data_root` boundary checks.
+- **Layer 2 — Default-Deny SQLGlot AST Policy (`sql_parser.py`, `ast_policy.py`):** Validates `<sql>...</sql>` tags (plus `<abstain>...</abstain>`), requires a single `SELECT`/`UNION`/`INTERSECT`/`EXCEPT` root, rejects DML/DDL/PRAGMA/ATTACH/DETACH/recursive CTEs/unapproved nodes, and verifies tables, columns, and safe SQL functions.
+- **Layer 3 — Read-Only SQLite URI:** Opens connections strictly with `?mode=ro` and `PRAGMA query_only = ON`.
+- **Layer 4 — C-Level SQLite Authorizer (`authorizer.py`):** Denies `sqlite_*`/`pragma_*` catalog tables, non-`main` schemas, unapproved tables/columns (preserving empty `set()`), and unsafe functions at engine compile time.
+- **Layer 5 — Dual Execution Deadlines (`sqlite_sandbox.py`, `worker.py`):** Combines SQLite's `set_progress_handler` opcode deadline (`2.0s` default; `2.5s` in serving API) with spawn-isolated child subprocess termination (`SandboxedWorkerSupervisor`, `4.0s` hard timeout in `api.py` and POSIX `RLIMIT_AS=512 MiB` / `RLIMIT_CPU` caps).
+- **Layer 6 — Row & Payload Caps:** Aborts queries exceeding `5,000` rows or `1,048,576` bytes (`1 MiB`) and marks results `truncated=True` (`RESULT_TRUNCATED`).
 
-4. **Canonical Normalization & Majority@8 Consensus Voting (`result_normalizer.py`, `voting.py`):**
-   - Preserves strict SQLite type semantics (`NULL` vs `'None'` vs `''`, `bool`, `int`, `float`, `Decimal`, `bytes`, `str`) and multiset row multiplicities.
-   - Clusters up to `8` stochastic candidates by deterministic SHA-256 multiset digest with exact canonical equality collision checks, returning `CONSENSUS_ELECTED` or structured abstentions (`NO_CONSENSUS_TIE`, `LOW_CONFIDENCE_THRESHOLD_UNMET`, `ALL_CANDIDATES_FAILED_OR_UNSAFE`).
+#### 4. Canonical Normalization & Majority@8 Consensus Voting (`result_normalizer.py`, `voting.py`)
+- Preserves strict SQLite type semantics (`NULL` vs `'None'` vs `''`, `bool`, `int`, `float`, `Decimal`, `bytes`, `str`) and multiset row multiplicities.
+- Clusters up to `8` stochastic candidates by deterministic SHA-256 multiset digest with exact canonical equality collision checks, returning `CONSENSUS_ELECTED` or structured abstentions (`NO_CONSENSUS_TIE`, `LOW_CONFIDENCE_THRESHOLD_UNMET`, `ALL_CANDIDATES_FAILED_OR_UNSAFE`).
 
-5. **FastAPI Serving Backend & Dual Frontends (`src/sql_grpo/serving/`, `frontend/`, `app/`):**
-   - **FastAPI Backend (`api.py`):** Exposes `/health`, `/ready`, `/databases`, `/databases/{db_id}/schema`, `/generate`, and OpenAPI `/docs`, plus unified static React SPA serving when `frontend/dist` is built. Supports switching at request time between `SFT + GRPO (RLVR)`, `QLoRA SFT Baseline`, and `Qwen2.5-Coder-1.5B (Zero-Shot)`, optional `API_AUTH_TOKEN` middleware, CORS, bounded concurrency (`MAX_CONCURRENT_INFERENCE`), and bootstrap hydration (`bootstrap.py`).
-   - **React + TypeScript + Vite Workbench (`frontend/`):** 6-view SPA (`Query Workspace`, `Query History`, `Evaluation Dashboard`, `Model Information`, `Schema Explorer`, `Settings`) with interactive SQL editor, dark/light themes, CSV/SQL export, `localStorage` query history, schema tree/FK diagram, and Spider 1.0 telemetry.
-   - **Streamlit Explorer (`app/dashboard.py`):** Lightweight Python UI supporting single-model runs and 3-way side-by-side model comparison (`Zero-Shot` vs `QLoRA SFT` vs `SFT + GRPO`).
+#### 5. FastAPI Serving Backend & Dual Frontends (`src/sql_grpo/serving/`, `frontend/`, `app/`)
+- **FastAPI Backend (`api.py`):** Exposes `/health`, `/ready`, `/databases`, `/databases/{db_id}/schema`, `/generate`, and OpenAPI `/docs`, plus unified static React SPA serving when `frontend/dist` is built. Supports switching at request time between `SFT + GRPO (RLVR)`, `QLoRA SFT Baseline`, and `Qwen2.5-Coder-1.5B (Zero-Shot)`, optional `API_AUTH_TOKEN` middleware, CORS, bounded concurrency (`MAX_CONCURRENT_INFERENCE`), and bootstrap hydration (`bootstrap.py`).
+- **React + TypeScript + Vite Workbench (`frontend/`):** 6-view SPA (`Query Workspace`, `Query History`, `Evaluation Dashboard`, `Model Information`, `Schema Explorer`, `Settings`) with interactive SQL editor, dark/light themes, CSV/SQL export, `localStorage` query history, schema tree/FK diagram, and Spider 1.0 telemetry.
+- **Streamlit Explorer (`app/dashboard.py`):** Lightweight Python UI supporting single-model runs and 3-way side-by-side model comparison (`Zero-Shot` vs `QLoRA SFT` vs `SFT + GRPO`).
 
 ---
 

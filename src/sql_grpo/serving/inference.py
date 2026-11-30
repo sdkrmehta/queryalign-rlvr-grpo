@@ -27,6 +27,22 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_CONFIG_PATH = _REPO_ROOT / "configs" / "serving.yaml"
 
 
+def load_local_env(dotenv_path: Optional[str | Path] = None) -> None:
+    """Load local .env configuration once without overriding existing environment variables."""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+
+    candidate = Path(dotenv_path) if dotenv_path else (_REPO_ROOT / ".env")
+    if not candidate.is_file():
+        cwd_env = Path.cwd() / ".env"
+        if cwd_env.is_file():
+            candidate = cwd_env
+    if candidate.is_file():
+        load_dotenv(dotenv_path=candidate, override=False)
+
+
 class ModelUnavailableError(RuntimeError):
     """Raised when local open-weight model dependencies or checkpoints cannot be loaded."""
 
@@ -155,8 +171,37 @@ def _download_adapter_repo(repo_id: str, hf_token: Optional[str] = None) -> Path
     return local_dir
 
 
+def _resolve_cached_hf_snapshot(
+    repo_id: str,
+    revision: Optional[str] = None,
+    token: Optional[str] = None,
+) -> Optional[Path]:
+    """Return a complete cached Hugging Face snapshot path if config and weights exist offline."""
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError:
+        return None
+
+    kwargs: Dict[str, Any] = {"repo_id": repo_id, "local_files_only": True}
+    if revision:
+        kwargs["revision"] = revision
+    if token:
+        kwargs["token"] = token
+    try:
+        snap_dir = Path(snapshot_download(**kwargs)).resolve(strict=False)
+    except Exception:
+        return None
+
+    has_config = (snap_dir / "config.json").is_file()
+    has_weights = any(snap_dir.glob("*.safetensors")) or any(snap_dir.glob("*.bin"))
+    if has_config and has_weights:
+        return snap_dir
+    return None
+
+
 def load_serving_config(config_path: Optional[str | Path] = None) -> ServingModelConfig:
     """Load serving configuration from YAML with environment variable overrides."""
+    load_local_env()
     if config_path:
         path = Path(config_path)
     elif _DEFAULT_CONFIG_PATH.is_file():
@@ -323,20 +368,37 @@ class LocalSQLInferenceBackend:
 
             try:
                 is_local_base = Path(self.config.base_model_id).exists()
-                tok_source = str(grpo_dir) if (grpo_dir / "tokenizer_config.json").is_file() else self.config.base_model_id
+                cached_base = (
+                    None
+                    if is_local_base
+                    else _resolve_cached_hf_snapshot(
+                        self.config.base_model_id,
+                        revision=self.config.revision,
+                        token=self.config.hf_token,
+                    )
+                )
+                base_source = str(cached_base) if cached_base is not None else self.config.base_model_id
+                offline_base = cached_base is not None
+
+                tok_source = str(grpo_dir) if (grpo_dir / "tokenizer_config.json").is_file() else base_source
                 tok_kwargs: Dict[str, Any] = {"trust_remote_code": False}
-                if tok_source == self.config.base_model_id and not is_local_base:
-                    if self.config.revision:
-                        tok_kwargs["revision"] = self.config.revision
-                    if self.config.hf_token:
-                        tok_kwargs["token"] = self.config.hf_token
+                if tok_source == base_source:
+                    if offline_base:
+                        tok_kwargs["local_files_only"] = True
+                    elif not is_local_base:
+                        if self.config.revision:
+                            tok_kwargs["revision"] = self.config.revision
+                        if self.config.hf_token:
+                            tok_kwargs["token"] = self.config.hf_token
                 tokenizer = AutoTokenizer.from_pretrained(tok_source, **tok_kwargs)
                 if tokenizer.pad_token is None:
                     tokenizer.pad_token = tokenizer.eos_token
                 tokenizer.padding_side = "left"
 
                 model_kwargs: Dict[str, Any] = {"trust_remote_code": False}
-                if not is_local_base:
+                if offline_base:
+                    model_kwargs["local_files_only"] = True
+                elif not is_local_base:
                     if self.config.revision:
                         model_kwargs["revision"] = self.config.revision
                     if self.config.hf_token:
@@ -375,7 +437,7 @@ class LocalSQLInferenceBackend:
                     model_kwargs[dtype_kw] = cpu_dtype
                     target_device = torch.device("cpu")
 
-                base_model = AutoModelForCausalLM.from_pretrained(self.config.base_model_id, **model_kwargs)
+                base_model = AutoModelForCausalLM.from_pretrained(base_source, **model_kwargs)
                 if not use_cuda:
                     base_model = base_model.to(target_device)
 

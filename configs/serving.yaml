@@ -17,7 +17,7 @@ model:
   default_adapter: "./outputs/grpo/final_adapter"
   sft_adapter: "./outputs/sft/best_adapter"
   device: "auto" # "auto", "cuda", or "cpu"
-  cpu_dtype: "float32" # Set "bfloat16" (or SERVING_CPU_DTYPE=bfloat16) to halve CPU RAM (~3.1 GB weights)
+  cpu_dtype: "bfloat16" # Halves CPU RAM (~3.1 GB weights); set "float32" if strict FP32 is required
   load_in_4bit: true # used when CUDA + bitsandbytes are available
   lazy_load: true
 

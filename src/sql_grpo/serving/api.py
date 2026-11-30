@@ -20,7 +20,7 @@ from sql_grpo.env.db_registry import DatabaseRegistry
 from sql_grpo.env.sqlite_sandbox import SQLiteSandbox
 from sql_grpo.serving.bootstrap import ensure_fixture_database
 from sql_grpo.serving.generator import SQLGenerator
-from sql_grpo.serving.inference import ModelUnavailableError
+from sql_grpo.serving.inference import ModelUnavailableError, load_local_env
 from sql_grpo.serving.schemas import (
     ConsensusStatus,
     ExecutionStatus,
@@ -28,6 +28,8 @@ from sql_grpo.serving.schemas import (
     TextToSQLResponse,
     ValidationStatus,
 )
+
+load_local_env()
 
 logger = logging.getLogger(__name__)
 if not logger.handlers:
@@ -457,7 +459,15 @@ def generate(req: TextToSQLRequest) -> TextToSQLResponse:
 def _configure_frontend_serving(application: FastAPI) -> None:
     """Serve built React SPA static assets when frontend/dist exists."""
     dist_env = os.getenv("FRONTEND_DIST_DIR")
-    dist_dir = (Path(dist_env) if dist_env else (_REPO_ROOT / "frontend" / "dist")).resolve(strict=False)
+    if dist_env:
+        dist_dir = Path(dist_env).resolve(strict=False)
+    else:
+        repo_dist = (_REPO_ROOT / "frontend" / "dist").resolve(strict=False)
+        dist_dir = (
+            repo_dist
+            if (repo_dist / "index.html").is_file()
+            else (Path.cwd() / "frontend" / "dist").resolve(strict=False)
+        )
     index_html = dist_dir / "index.html"
 
     if not index_html.is_file():

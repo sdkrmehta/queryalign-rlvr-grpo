@@ -340,3 +340,31 @@ def test_all_src_packages_tracked_by_git_and_built_into_wheel(tmp_path):
         check=False,
     )
     assert import_res.returncode == 0, f"stderr: {import_res.stderr}"
+
+
+def test_local_env_loader_and_cached_snapshot_validation(tmp_path, monkeypatch):
+    """Verify .env loader respects existing env vars and offline snapshot requires weights."""
+    from sql_grpo.serving import inference as inf
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("SERVING_CPU_DTYPE=float32\nTORCH_NUM_THREADS=6\n", encoding="utf-8")
+    monkeypatch.delenv("SERVING_CPU_DTYPE", raising=False)
+    monkeypatch.setenv("TORCH_NUM_THREADS", "2")
+    try:
+        inf.load_local_env(env_file)
+        assert os.getenv("SERVING_CPU_DTYPE") == "float32"
+        assert os.getenv("TORCH_NUM_THREADS") == "2"
+    finally:
+        monkeypatch.delenv("SERVING_CPU_DTYPE", raising=False)
+
+    incomplete_snap = tmp_path / "snap_incomplete"
+    incomplete_snap.mkdir()
+    (incomplete_snap / "config.json").write_text("{}", encoding="utf-8")
+
+    with patch("huggingface_hub.snapshot_download", return_value=str(incomplete_snap)):
+        assert inf._resolve_cached_hf_snapshot("Qwen/Qwen2.5-Coder-1.5B-Instruct") is None
+
+    (incomplete_snap / "model.safetensors").write_bytes(b"weights")
+    with patch("huggingface_hub.snapshot_download", return_value=str(incomplete_snap)):
+        resolved = inf._resolve_cached_hf_snapshot("Qwen/Qwen2.5-Coder-1.5B-Instruct")
+        assert resolved == incomplete_snap.resolve()

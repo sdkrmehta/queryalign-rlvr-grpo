@@ -1,8 +1,15 @@
 @echo off
 setlocal
-set PYTHONPATH=src;.;%~dp0.venv\Lib\site-packages
-if exist "%~dp0.venv\Scripts\python.exe" (
-    "%~dp0.venv\Scripts\python.exe" -m uvicorn sql_grpo.serving.api:app --host 0.0.0.0 --port 8000
-) else (
-    python -m uvicorn sql_grpo.serving.api:app --host 0.0.0.0 --port 8000
+set "REPO_ROOT=%~dp0"
+if "%REPO_ROOT:~-1%"=="\" set "REPO_ROOT=%REPO_ROOT:~0,-1%"
+
+if not exist "%REPO_ROOT%\data\fixtures\test_company.sqlite" (
+    call "%REPO_ROOT%\run_python.bat" "%REPO_ROOT%\data\fixtures\create_fixtures.py"
+    if errorlevel 1 exit /b %errorlevel%
 )
+
+if not defined CORS_ORIGINS set "CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173"
+if not defined HOST set "HOST=127.0.0.1"
+if not defined PORT set "PORT=8000"
+
+call "%REPO_ROOT%\run_python.bat" -m uvicorn sql_grpo.serving.api:app --host %HOST% --port %PORT%

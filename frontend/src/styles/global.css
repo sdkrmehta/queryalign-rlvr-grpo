@@ -97,6 +97,7 @@ code, pre {
 
 /* Reusable UI Utility Classes */
 .qa-card {
+  min-width: 0;
   background-color: var(--qa-bg-card);
   border: 1px solid var(--qa-border);
   border-radius: var(--qa-radius-md);
@@ -113,6 +114,8 @@ code, pre {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;

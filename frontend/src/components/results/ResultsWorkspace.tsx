@@ -92,36 +92,67 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
     }
   };
 
+  const astCode = validation.error_code || 'REJECTED';
+  const metricHeaderStyle: React.CSSProperties = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '8px',
+    marginBottom: '6px',
+  };
+  const metricLabelStyle: React.CSSProperties = {
+    fontSize: '11px',
+    fontWeight: 700,
+    color: 'var(--qa-text-muted)',
+    textTransform: 'uppercase',
+    minWidth: 0,
+  };
+  const metricValueRowStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    fontSize: '18px',
+    fontWeight: 700,
+    fontFamily: 'var(--qa-font-mono)',
+    lineHeight: 1.25,
+    minWidth: 0,
+  };
+  const metricValueTextStyle: React.CSSProperties = {
+    minWidth: 0,
+    overflowWrap: 'anywhere',
+    wordBreak: 'break-word',
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* 1. Defense-in-Depth Metric Banner (3 Cards) */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
           gap: '12px',
         }}
       >
         {/* Format Validity */}
         <div className="qa-card" style={{ padding: '12px 16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--qa-text-muted)', textTransform: 'uppercase' }}>
+          <div style={metricHeaderStyle}>
+            <span style={metricLabelStyle}>
               Format Validity
             </span>
             <span className={validation.format_valid ? 'qa-badge qa-badge-success' : 'qa-badge qa-badge-error'}>
               {validation.format_valid ? '+0.20 R_fmt' : '-0.50 R_fmt'}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '18px', fontWeight: 700, fontFamily: 'var(--qa-font-mono)' }}>
+          <div style={metricValueRowStyle}>
             {validation.format_valid ? (
               <>
-                <CheckCircle size={18} color="var(--qa-success)" />
-                <span style={{ color: 'var(--qa-success)' }}>PASS</span>
+                <CheckCircle size={18} color="var(--qa-success)" style={{ flexShrink: 0 }} />
+                <span style={{ ...metricValueTextStyle, color: 'var(--qa-success)' }}>PASS</span>
               </>
             ) : (
               <>
-                <XCircle size={18} color="var(--qa-error)" />
-                <span style={{ color: 'var(--qa-error)' }}>FAIL</span>
+                <XCircle size={18} color="var(--qa-error)" style={{ flexShrink: 0 }} />
+                <span style={{ ...metricValueTextStyle, color: 'var(--qa-error)' }}>FAIL</span>
               </>
             )}
           </div>
@@ -132,24 +163,33 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
 
         {/* AST Security Check */}
         <div className="qa-card" style={{ padding: '12px 16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--qa-text-muted)', textTransform: 'uppercase' }}>
+          <div style={metricHeaderStyle}>
+            <span style={metricLabelStyle}>
               AST Security Policy
             </span>
             <span className={validation.ast_safe ? 'qa-badge qa-badge-success' : 'qa-badge qa-badge-error'}>
               {validation.ast_safe ? '+0.20 R_ast' : '0.00 R_ast'}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '18px', fontWeight: 700, fontFamily: 'var(--qa-font-mono)' }}>
+          <div style={metricValueRowStyle}>
             {validation.ast_safe ? (
               <>
-                <ShieldCheck size={18} color="var(--qa-success)" />
-                <span style={{ color: 'var(--qa-success)' }}>SELECT-Only</span>
+                <ShieldCheck size={18} color="var(--qa-success)" style={{ flexShrink: 0 }} />
+                <span style={{ ...metricValueTextStyle, color: 'var(--qa-success)' }}>SELECT-Only</span>
               </>
             ) : (
               <>
-                <XCircle size={18} color="var(--qa-error)" />
-                <span style={{ color: 'var(--qa-error)' }}>{validation.error_code || 'REJECTED'}</span>
+                <XCircle size={18} color="var(--qa-error)" style={{ flexShrink: 0 }} />
+                <span
+                  title={validation.error_message || astCode}
+                  style={{
+                    ...metricValueTextStyle,
+                    color: 'var(--qa-error)',
+                    fontSize: astCode.length > 12 ? '13.5px' : '18px',
+                  }}
+                >
+                  {astCode}
+                </span>
               </>
             )}
           </div>
@@ -160,17 +200,19 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
 
         {/* Latency */}
         <div className="qa-card" style={{ padding: '12px 16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--qa-text-muted)', textTransform: 'uppercase' }}>
+          <div style={metricHeaderStyle}>
+            <span style={metricLabelStyle}>
               Execution Latency
             </span>
             <span className="qa-badge qa-badge-success">
               {latency_ms?.sandbox && latency_ms.sandbox < 2000 ? 'Safe' : 'Normal'}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '18px', fontWeight: 700, fontFamily: 'var(--qa-font-mono)' }}>
-            <Clock size={18} color="var(--qa-accent)" />
-            <span>{typeof latency_ms?.total === 'number' ? `${latency_ms.total.toFixed(1)} ms` : 'N/A'}</span>
+          <div style={metricValueRowStyle}>
+            <Clock size={18} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
+            <span style={metricValueTextStyle}>
+              {typeof latency_ms?.total === 'number' ? `${latency_ms.total.toFixed(1)} ms` : 'N/A'}
+            </span>
           </div>
           <div style={{ fontSize: '11px', color: 'var(--qa-text-muted)', marginTop: '4px' }}>
             SQLite sandbox VM progress execution

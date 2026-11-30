@@ -1,6 +1,9 @@
 # QueryAlign — Autonomous Text-to-SQL Generator (RLVR + GRPO)
 
-**Author:** SURAJ DEEP KUMAR MEHTA · **License:** [MIT License](LICENSE)
+[![QueryAlign CI](https://github.com/sdkrmehta/queryalign-rlvr-grpo/actions/workflows/ci.yml/badge.svg)](https://github.com/sdkrmehta/queryalign-rlvr-grpo/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**Author:** SURAJ DEEP KUMAR MEHTA · **Repository:** [sdkrmehta/queryalign-rlvr-grpo](https://github.com/sdkrmehta/queryalign-rlvr-grpo) · **License:** [MIT License](LICENSE)
 
 An end-to-end, open-weight Text-to-SQL engineering system built on `Qwen/Qwen2.5-Coder-1.5B-Instruct` (`1.54B` parameters). QueryAlign aligns SQL generation via **4-bit QLoRA Supervised Fine-Tuning (SFT)** followed by **Group Relative Policy Optimization (GRPO)** with deterministic **Reinforcement Learning with Verifiable Rewards (RLVR)**, enforces **6-layer read-only SQLite execution safety**, and serves **Majority@8 consensus-calibrated predictions** through a FastAPI backend, a React + TypeScript workbench, and an optional Streamlit explorer—using **100% local open-weight inference** with zero external SQL-generation APIs.
 
@@ -34,13 +37,15 @@ QueryAlign turns natural-language questions over SQLite databases into safe, exe
    - **Stage 1 — QLoRA SFT (`train_sft.py`):** 4-bit NF4 double-quantized LoRA (`r=16, alpha=16, dropout=0.05`) across attention and MLP projections (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`).
    - **Stage 2 — RLVR + GRPO (`train_grpo.py`):** Resumes directly from the trained SFT LoRA adapter (`G=8`, `beta=0.04`, `lr=5e-6`, `temperature=0.8`) and optimizes against deterministic verifiable rewards (`[-0.70, +1.70]` active in NB3; `[-0.70, +2.00]` in `composite.py`):
 
-     $$R_{\text{total}} = R_{\text{fmt}} + R_{\text{ast}} + R_{\text{exec\_valid}} + R_{\text{result}} + \mathbb{I}[R_{\text{result}} = 1.0] \cdot R_{\text{eff}}$$
+     ```math
+     R_{\text{total}} = R_{\text{fmt}} + R_{\text{ast}} + R_{\text{exec\_valid}} + R_{\text{result}} + \mathbb{I}[R_{\text{result}} = 1.0] \cdot R_{\text{eff}}
+     ```
 
-     - $R_{\text{fmt}} \in \{-0.50, +0.20\}$ (`format_reward.py`): Single `<sql>...</sql>` block with no trailing text.
-     - $R_{\text{ast}} \in \{0.00, +0.20\}$ (`schema_reward.py`): Default-deny SQLGlot AST & table/column allowlist compliance.
-     - $R_{\text{exec\_valid}} \in \{-0.20, +0.30\}$ (`execution_reward.py`): Clean sandbox execution without timeout, runtime failure, or truncation.
-     - $R_{\text{result}} \in \{0.00, +1.00\}$ (`accuracy_reward.py`): Canonical multiset/ordered equivalence against gold SQLite outputs with `empty_gold_verified` anti-hacking protection.
-     - $R_{\text{eff}} \in [0.00, +0.30]$ (`efficiency_reward.py`): Correctness-gated paired latency + cross-join structural check (inactive `0.0` during NB3 4-reward GRPO training).
+     - $`R_{\text{fmt}} \in \{-0.50, +0.20\}`$ (`format_reward.py`): Single `<sql>...</sql>` block with no trailing text.
+     - $`R_{\text{ast}} \in \{0.00, +0.20\}`$ (`schema_reward.py`): Default-deny SQLGlot AST & table/column allowlist compliance.
+     - $`R_{\text{exec\_valid}} \in \{-0.20, +0.30\}`$ (`execution_reward.py`): Clean sandbox execution without timeout, runtime failure, or truncation.
+     - $`R_{\text{result}} \in \{0.00, +1.00\}`$ (`accuracy_reward.py`): Canonical multiset/ordered equivalence against gold SQLite outputs with `empty_gold_verified` anti-hacking protection.
+     - $`R_{\text{eff}} \in [0.00, +0.30]`$ (`efficiency_reward.py`): Correctness-gated paired latency + cross-join structural check (inactive `0.0` during NB3 4-reward GRPO training).
 
 3. **6-Layer Defense-in-Depth SQLite Sandbox (`src/sql_grpo/safety/` & `src/sql_grpo/env/`):**
    - **Layer 1 — Registry & Path Containment (`db_registry.py`):** Enforces regex DB IDs (`^[A-Za-z0-9_-]+$`), allowed file extensions (`.sqlite`, `.sqlite3`, `.db`), and strict `data_root` boundary checks.
@@ -63,7 +68,7 @@ QueryAlign turns natural-language questions over SQLite databases into safe, exe
 
 ## 2. Verified Benchmark Results & Kaggle Runbook
 
-Full 20-database metrics, self-corrections, latency quantiles, and verified artifact SHA-256 checksums are documented in [reports/final_benchmark_report.md](reports/final_benchmark_report.md) and [reports/benchmark_summary.json](reports/benchmark_summary.json).
+Full 20-database metrics, self-corrections, latency quantiles, and verified artifact SHA-256 checksums are captured in the local evaluation outputs (`reports/final_benchmark_report.md` and `reports/benchmark_summary.json`, gitignored) and mirrored in [frontend/src/data/benchmarkData.ts](frontend/src/data/benchmarkData.ts) and [docs/phase-status.md](docs/phase-status.md).
 
 ### Stage Progression (Spider 1.0 Dev Set)
 
@@ -335,7 +340,7 @@ queryalign-rlvr-grpo/
 
 ### Step 1: Clone the Repository
 ```bash
-git clone <your-repo-url> queryalign-rlvr-grpo
+git clone https://github.com/sdkrmehta/queryalign-rlvr-grpo.git
 cd queryalign-rlvr-grpo
 ```
 
@@ -488,7 +493,7 @@ The backend loads `.env` from the repository root (or current working directory)
 | `MAX_PROMPT_TOKENS` | `1536` | Token budget override for prompt truncation in `inference.py`. |
 | `MAX_NEW_TOKENS` | `256` | Maximum generated SQL completion tokens per candidate. |
 | `NUM_CANDIDATES` | `8` | Default candidate count when `SQLGenerator` runs in `Majority@8` mode without explicit `num_candidates`. |
-| `MIN_PLURALITY_THRESHOLD` | `3` | Minimum matching candidates ($K \ge 3$) required by `MajorityVotingEngine` before abstaining. |
+| `MIN_PLURALITY_THRESHOLD` | `3` | Minimum matching candidates ($`K \ge 3`$) required by `MajorityVotingEngine` before abstaining. |
 
 ### Sandbox Security & Server Variables
 

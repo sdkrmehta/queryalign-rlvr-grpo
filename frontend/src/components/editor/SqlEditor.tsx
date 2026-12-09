@@ -81,22 +81,22 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
+        minWidth: 0,
       }}
     >
       {/* Editor Header / Toolbar */}
       <div
+        className="qa-flex-between-wrap"
         style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
           padding: '8px 14px',
           backgroundColor: 'var(--qa-bg-elevated)',
           borderBottom: '1px solid var(--qa-border)',
           fontSize: '12px',
+          gap: '8px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Terminal size={14} color="var(--qa-accent)" />
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', minWidth: 0 }}>
+          <Terminal size={14} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
           <span style={{ fontWeight: 600, color: 'var(--qa-text-primary)' }}>
             SQL Editor
           </span>
@@ -116,11 +116,12 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
           {statusBadge}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
           {!readOnly && (
             <button
+              type="button"
               onClick={handleFormat}
-              className="qa-btn-ghost"
+              className="qa-btn-ghost qa-touch-target"
               title="Format SQL Keywords"
               style={{ fontSize: '11px', padding: '4px 8px' }}
             >
@@ -130,8 +131,9 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
           )}
 
           <button
+            type="button"
             onClick={handleCopy}
-            className="qa-btn-ghost"
+            className="qa-btn-ghost qa-touch-target"
             title="Copy SQL to Clipboard"
             style={{ fontSize: '11px', padding: '4px 8px' }}
           >
@@ -149,8 +151,9 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={handleDownload}
-            className="qa-btn-ghost"
+            className="qa-btn-ghost qa-touch-target"
             title="Download SQL File (.sql)"
             style={{ fontSize: '11px', padding: '4px 8px' }}
           >
@@ -212,9 +215,9 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
 
       {/* Editor Footer Status */}
       <div
+        className="qa-flex-between-wrap"
         style={{
-          display: 'flex',
-          justifyContent: 'space-between',
+          gap: '8px',
           padding: '6px 14px',
           backgroundColor: 'var(--qa-bg-elevated)',
           borderTop: '1px solid var(--qa-border-subtle)',

@@ -126,15 +126,9 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
       {/* 1. Defense-in-Depth Metric Banner (3 Cards) */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-          gap: '12px',
-        }}
-      >
+      <div className="qa-grid-cards-sm" style={{ gap: '12px' }}>
         {/* Format Validity */}
         <div className="qa-card" style={{ padding: '12px 16px' }}>
           <div style={metricHeaderStyle}>
@@ -235,17 +229,17 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
       >
         {/* Tab Headers */}
         <div
+          className="qa-tabs-scroll"
           style={{
-            display: 'flex',
-            alignItems: 'center',
             backgroundColor: 'var(--qa-bg-elevated)',
             borderBottom: '1px solid var(--qa-border)',
             padding: '0 8px',
-            overflowX: 'auto',
           }}
         >
           <button
+            type="button"
             onClick={() => setActiveTab('sql')}
+            className="qa-tab-pill qa-touch-target"
             style={{
               padding: '10px 16px',
               fontSize: '13px',
@@ -260,7 +254,9 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('results')}
+            className="qa-tab-pill qa-touch-target"
             style={{
               padding: '10px 16px',
               fontSize: '13px',
@@ -275,7 +271,9 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('pipeline')}
+            className="qa-tab-pill qa-touch-target"
             style={{
               padding: '10px 16px',
               fontSize: '13px',
@@ -291,7 +289,9 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
 
           {consensus && consensus.enabled && (
             <button
+              type="button"
               onClick={() => setActiveTab('consensus')}
+              className="qa-tab-pill qa-touch-target"
               style={{
                 padding: '10px 16px',
                 fontSize: '13px',
@@ -369,8 +369,8 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
               ) : execution && execution.success && rawRows.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   {/* Results Toolbar: Search & CSV Export */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                    <div style={{ position: 'relative', minWidth: '220px' }}>
+                  <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
+                    <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }}>
                       <Search
                         size={14}
                         style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--qa-text-muted)' }}
@@ -380,17 +380,19 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
                         placeholder="Search result rows..."
                         value={searchTerm}
                         onChange={e => setSearchTerm(e.target.value)}
+                        className="qa-input"
                         style={{ padding: '6px 12px 6px 32px', fontSize: '12px', width: '100%' }}
                       />
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                       <span style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
                         Showing {processedRows.length} of {rawRows.length} rows
                       </span>
                       <button
+                        type="button"
                         onClick={handleExportCsv}
-                        className="qa-btn-secondary"
+                        className="qa-btn-secondary qa-touch-target"
                         style={{ fontSize: '12px', padding: '6px 12px' }}
                       >
                         <Download size={13} />
@@ -522,7 +524,7 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
                 </p>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+              <div className="qa-grid-cards-sm">
                 {REWARD_FUNCTIONS_INFO.map((rf, idx) => (
                   <div
                     key={idx}
@@ -533,7 +535,7 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
                       padding: '10px 12px',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <div className="qa-flex-between-wrap" style={{ gap: '6px', marginBottom: '4px' }}>
                       <span style={{ fontSize: '12px', fontWeight: 700, fontFamily: 'var(--qa-font-mono)', color: 'var(--qa-accent)' }}>
                         {rf.name}
                       </span>
@@ -560,24 +562,24 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
                 <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--qa-text-secondary)', marginBottom: '8px' }}>
                   DEFENSE-IN-DEPTH EXECUTION FLOW:
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-                  <div style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-border)', borderRadius: '4px', fontSize: '11px' }}>
+                <div className="qa-tabs-scroll" style={{ gap: '8px', paddingBottom: '4px' }}>
+                  <div className="qa-tab-pill" style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-border)', borderRadius: '4px', fontSize: '11px' }}>
                     1. Prompt Context
                   </div>
-                  <span style={{ color: 'var(--qa-text-muted)' }}>&rarr;</span>
-                  <div style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-success-border)', borderRadius: '4px', fontSize: '11px', color: 'var(--qa-success)' }}>
+                  <span className="qa-tab-pill" style={{ color: 'var(--qa-text-muted)' }}>&rarr;</span>
+                  <div className="qa-tab-pill" style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-success-border)', borderRadius: '4px', fontSize: '11px', color: 'var(--qa-success)' }}>
                     2. Syntax &lt;sql&gt; Check
                   </div>
-                  <span style={{ color: 'var(--qa-text-muted)' }}>&rarr;</span>
-                  <div style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-success-border)', borderRadius: '4px', fontSize: '11px', color: 'var(--qa-success)' }}>
+                  <span className="qa-tab-pill" style={{ color: 'var(--qa-text-muted)' }}>&rarr;</span>
+                  <div className="qa-tab-pill" style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-success-border)', borderRadius: '4px', fontSize: '11px', color: 'var(--qa-success)' }}>
                     3. SQLGlot AST Safety
                   </div>
-                  <span style={{ color: 'var(--qa-text-muted)' }}>&rarr;</span>
-                  <div style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-accent)', borderRadius: '4px', fontSize: '11px', color: 'var(--qa-accent)' }}>
+                  <span className="qa-tab-pill" style={{ color: 'var(--qa-text-muted)' }}>&rarr;</span>
+                  <div className="qa-tab-pill" style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-accent)', borderRadius: '4px', fontSize: '11px', color: 'var(--qa-accent)' }}>
                     4. SQLite RO Sandbox (2.0s VM)
                   </div>
-                  <span style={{ color: 'var(--qa-text-muted)' }}>&rarr;</span>
-                  <div style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-border)', borderRadius: '4px', fontSize: '11px' }}>
+                  <span className="qa-tab-pill" style={{ color: 'var(--qa-text-muted)' }}>&rarr;</span>
+                  <div className="qa-tab-pill" style={{ padding: '6px 12px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-border)', borderRadius: '4px', fontSize: '11px' }}>
                     5. Verified Results
                   </div>
                 </div>
@@ -589,10 +591,9 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
           {activeTab === 'consensus' && consensus && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div
+                className="qa-flex-between-wrap"
                 style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
+                  gap: '12px',
                   padding: '1rem',
                   borderRadius: 'var(--qa-radius-md)',
                   backgroundColor: 'var(--qa-bg-elevated)',
@@ -601,11 +602,12 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
                     : '4px solid var(--qa-success)',
                 }}
               >
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--qa-text-muted)', textTransform: 'uppercase' }}>
                     Consensus Decision
                   </span>
                   <div
+                    className="qa-wrap-anywhere"
                     style={{
                       fontSize: '18px',
                       fontWeight: 700,
@@ -615,19 +617,19 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
                   >
                     {consensus.abstention_reason ? (
                       <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <AlertTriangle size={18} />
+                        <AlertTriangle size={18} style={{ flexShrink: 0 }} />
                         {consensus.abstention_reason}
                       </span>
                     ) : (
                       <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <CheckCircle size={18} />
+                        <CheckCircle size={18} style={{ flexShrink: 0 }} />
                         CONSENSUS_ELECTED (Plurality Winner)
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div style={{ textAlign: 'right' }}>
+                <div>
                   <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--qa-font-mono)', color: 'var(--qa-text-primary)' }}>
                     {(consensus.confidence_score * 100).toFixed(1)}%
                   </div>

@@ -59,19 +59,15 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1440px', margin: '0 auto' }}>
+    <div className="qa-page-container" style={{ maxWidth: '1440px' }}>
       {/* Alignment Workflow Pipeline Stage Breadcrumbs */}
       <div
-        style={{
-          backgroundColor: 'var(--qa-bg-card)',
-          border: '1px solid var(--qa-border)',
-          borderRadius: 'var(--qa-radius-md)',
-          padding: '1rem 1.25rem',
-        }}
+        className="qa-section-card"
+        style={{ padding: '1rem 1.25rem' }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Sparkles size={16} color="var(--qa-accent)" />
+        <div className="qa-flex-between-wrap" style={{ marginBottom: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+            <Sparkles size={16} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
             <span style={{ fontSize: '13px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               End-to-End Alignment Workflow Pipeline
             </span>
@@ -81,7 +77,7 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
           </span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+        <div className="qa-grid-cards-sm">
           {PIPELINE_STAGES.map(stage => {
             const isCurrentlyActive =
               (mode === 'greedy' && stage.stageId === 3) ||
@@ -141,16 +137,9 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
       </div>
 
       {/* Main Grid: Query Composer & Results on Left, Schema Explorer on Right */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.45fr) minmax(360px, 1fr)',
-          gap: '1.5rem',
-          alignItems: 'start',
-        }}
-      >
+      <div className="qa-workspace-grid">
         {/* Left Column: Input Composer & Execution Results */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minWidth: 0 }}>
           <QueryComposer
             question={question}
             setQuestion={setQuestion}
@@ -210,20 +199,19 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
             overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
+            minWidth: 0,
           }}
         >
           {/* Schema Explorer Header & View Switcher */}
           <div
+            className="qa-flex-between-wrap"
             style={{
               padding: '0.85rem 1rem',
               borderBottom: '1px solid var(--qa-border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
               backgroundColor: 'var(--qa-bg-elevated)',
             }}
           >
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--qa-text-primary)' }}>
                 Target Database Schema
               </div>
@@ -232,10 +220,11 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div className="qa-tabs-scroll qa-schema-subtabs" style={{ gap: '4px' }}>
               <button
+                type="button"
                 onClick={() => setSchemaView('tree')}
-                className="qa-btn-ghost"
+                className="qa-btn-ghost qa-tab-pill qa-touch-target"
                 title="Structured Columns & Types"
                 style={{
                   padding: '4px 8px',
@@ -248,8 +237,9 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
                 <span>Columns</span>
               </button>
               <button
+                type="button"
                 onClick={() => setSchemaView('diagram')}
-                className="qa-btn-ghost"
+                className="qa-btn-ghost qa-tab-pill qa-touch-target"
                 title="Entity-Relationship Diagram"
                 style={{
                   padding: '4px 8px',
@@ -262,8 +252,9 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
                 <span>ERD</span>
               </button>
               <button
+                type="button"
                 onClick={() => setSchemaView('prompt')}
-                className="qa-btn-ghost"
+                className="qa-btn-ghost qa-tab-pill qa-touch-target"
                 title="Prompt M-Schema Format"
                 style={{
                   padding: '4px 8px',

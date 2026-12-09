@@ -34,6 +34,7 @@ export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<ActivePage>('workspace');
   const [theme, setThemeState] = useState<'dark' | 'light'>(() => getStoredTheme());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Backend & Database State
   const [isBackendOnline, setIsBackendOnline] = useState<boolean>(false);
@@ -199,6 +200,7 @@ export const App: React.FC = () => {
     setSelectedDatabase(loadedDb);
     setMode(loadedMode);
     setActivePage('workspace');
+    setMobileMenuOpen(false);
   };
 
   const handleNavigateToWorkspaceWithQuery = (
@@ -208,21 +210,24 @@ export const App: React.FC = () => {
     setQuestion(initialQuestion);
     setSelectedDatabase(targetDb);
     setActivePage('workspace');
+    setMobileMenuOpen(false);
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', width: '100vw', backgroundColor: 'var(--qa-bg-primary)' }}>
-      {/* Collapsible Left Sidebar */}
+    <div className="qa-app-shell">
+      {/* Collapsible Left Sidebar / Mobile Slide-Over Drawer */}
       <Sidebar
         activePage={activePage}
         setActivePage={setActivePage}
         collapsed={sidebarCollapsed}
         setCollapsed={setSidebarCollapsed}
+        mobileOpen={mobileMenuOpen}
+        setMobileOpen={setMobileMenuOpen}
         historyCount={historyCount}
       />
 
       {/* Main Layout Area */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflowX: 'hidden' }}>
+      <div className="qa-main-column">
         {/* Top Sticky Header */}
         <Header
           activePage={activePage}
@@ -230,11 +235,15 @@ export const App: React.FC = () => {
           setTheme={handleSetTheme}
           isBackendOnline={isBackendOnline}
           selectedDatabase={selectedDatabase}
-          onOpenSettings={() => setActivePage('settings')}
+          onOpenSettings={() => {
+            setActivePage('settings');
+            setMobileMenuOpen(false);
+          }}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
         {/* Page Content Container */}
-        <main style={{ flex: 1, padding: '1.5rem', overflowY: 'auto' }}>
+        <main className="qa-main-content">
           {activePage === 'workspace' && (
             <WorkspacePage
               question={question}

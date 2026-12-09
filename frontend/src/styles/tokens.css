@@ -123,4 +123,10 @@
   --qa-sidebar-width: 260px;
   --qa-sidebar-collapsed-width: 68px;
   --qa-header-height: 60px;
+
+  /* Compatibility Aliases */
+  --qa-bg-primary: var(--qa-bg-app);
+  --qa-danger: var(--qa-error);
+  --qa-danger-bg: var(--qa-error-bg);
+  --qa-danger-border: var(--qa-error-border);
 }

@@ -63,21 +63,18 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
   });
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className="qa-page-container" style={{ maxWidth: '1280px' }}>
       {/* Header & Database Selection Toolbar */}
       <div
+        className="qa-section-card"
         style={{
-          backgroundColor: 'var(--qa-bg-card)',
-          border: '1px solid var(--qa-border)',
-          borderRadius: 'var(--qa-radius-md)',
-          padding: '1.25rem',
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 240px' }}>
             <div
               style={{
                 width: '36px',
@@ -89,11 +86,12 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                 justifyContent: 'center',
                 color: 'var(--qa-accent)',
                 border: '1px solid rgba(129, 150, 255, 0.3)',
+                flexShrink: 0,
               }}
             >
               <Database size={20} />
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h1 style={{ fontSize: '18px', fontWeight: 800 }}>Database Schema Explorer</h1>
               <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
                 Inspect table structures, primary keys, foreign key relations, and prompt encodings across active databases.
@@ -102,13 +100,13 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
           </div>
 
           {/* Database Selector Dropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--qa-text-muted)' }}>Database:</span>
+          <div className="qa-composer-control" style={{ display: 'flex', alignItems: 'center', gap: '8px', maxWidth: '100%' }}>
+            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--qa-text-muted)', whiteSpace: 'nowrap' }}>Database:</span>
             <select
               value={selectedDatabase}
               onChange={e => setSelectedDatabase(e.target.value)}
               className="qa-select"
-              style={{ minWidth: '180px', height: '36px' }}
+              style={{ flex: '1 1 180px', minWidth: '150px', maxWidth: '240px', height: '36px' }}
             >
               {databases.map(db => (
                 <option key={db} value={db}>
@@ -124,7 +122,8 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '1.5rem',
+            flexWrap: 'wrap',
+            gap: '0.5rem 1.5rem',
             paddingTop: '8px',
             borderTop: '1px solid var(--qa-border)',
             fontSize: '12px',
@@ -147,28 +146,22 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
       </div>
 
       {/* Tabs and Content Toolbar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '10px',
-        }}
-      >
+      <div className="qa-flex-between-wrap">
         {/* Navigation Tabs */}
         <div
+          className="qa-tabs-scroll"
           style={{
-            display: 'flex',
             backgroundColor: 'var(--qa-bg-elevated)',
             padding: '4px',
             borderRadius: 'var(--qa-radius-sm)',
             border: '1px solid var(--qa-border)',
+            gap: '4px',
           }}
         >
           <button
+            type="button"
             onClick={() => setActiveTab('tables')}
-            className="qa-btn-ghost"
+            className="qa-btn-ghost qa-tab-pill qa-touch-target"
             style={{
               padding: '6px 14px',
               fontSize: '12px',
@@ -181,8 +174,9 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
             <span>Structured Tables ({tableEntries.length})</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('diagram')}
-            className="qa-btn-ghost"
+            className="qa-btn-ghost qa-tab-pill qa-touch-target"
             style={{
               padding: '6px 14px',
               fontSize: '12px',
@@ -195,8 +189,9 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
             <span>Entity Relationship Diagram</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('prompt')}
-            className="qa-btn-ghost"
+            className="qa-btn-ghost qa-tab-pill qa-touch-target"
             style={{
               padding: '6px 14px',
               fontSize: '12px',
@@ -212,8 +207,8 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
 
         {/* Tab-specific Toolbar (for Tables view) */}
         {activeTab === 'tables' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ position: 'relative', width: '220px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', flex: '1 1 260px', minWidth: 0, maxWidth: '100%' }}>
+            <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 0 }}>
               <Search
                 size={13}
                 style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--qa-text-muted)' }}
@@ -227,10 +222,10 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                 style={{ paddingLeft: '30px', height: '32px', fontSize: '12px' }}
               />
             </div>
-            <button onClick={expandAll} className="qa-btn-ghost" style={{ fontSize: '11px', padding: '4px 8px' }}>
+            <button type="button" onClick={expandAll} className="qa-btn-ghost qa-touch-target" style={{ fontSize: '11px', padding: '4px 8px' }}>
               Expand All
             </button>
-            <button onClick={collapseAll} className="qa-btn-ghost" style={{ fontSize: '11px', padding: '4px 8px' }}>
+            <button type="button" onClick={collapseAll} className="qa-btn-ghost qa-touch-target" style={{ fontSize: '11px', padding: '4px 8px' }}>
               Collapse All
             </button>
           </div>
@@ -273,18 +268,17 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                   {/* Table Header Bar */}
                   <div
                     onClick={() => toggleTable(tableName)}
+                    className="qa-flex-between-wrap"
                     style={{
                       padding: '10px 14px',
                       backgroundColor: 'var(--qa-bg-elevated)',
                       borderBottom: isExpanded ? '1px solid var(--qa-border)' : 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
                       cursor: 'pointer',
                       userSelect: 'none',
+                      gap: '8px',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flexWrap: 'wrap' }}>
                       {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                       <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--qa-text-primary)' }}>
                         {tableName}
@@ -305,11 +299,12 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                     </div>
 
                     <button
+                      type="button"
                       onClick={e => {
                         e.stopPropagation();
                         onNavigateToWorkspaceWithQuery(`List all ${tableName}`, selectedDatabase);
                       }}
-                      className="qa-btn-ghost"
+                      className="qa-btn-ghost qa-touch-target"
                       style={{ fontSize: '11px', gap: '4px', padding: '3px 8px' }}
                       title="Open query in Workspace"
                     >
@@ -320,8 +315,9 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
 
                   {/* Columns List & Relations (when expanded) */}
                   {isExpanded && (
-                    <div style={{ padding: '12px 16px' }}>
-                      <table className="qa-table" style={{ width: '100%', marginBottom: relatedFks.length > 0 ? '12px' : 0 }}>
+                    <div style={{ padding: '12px 16px', minWidth: 0 }}>
+                      <div className="qa-table-wrap">
+                        <table className="qa-table" style={{ minWidth: '540px', marginBottom: relatedFks.length > 0 ? '12px' : 0 }}>
                         <thead>
                           <tr>
                             <th style={{ width: '220px' }}>Column Name</th>
@@ -422,7 +418,8 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                             );
                           })}
                         </tbody>
-                      </table>
+                        </table>
+                      </div>
 
                       {/* Foreign Keys Notice */}
                       {relatedFks.length > 0 && (
@@ -435,6 +432,7 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                             fontSize: '11.5px',
                             display: 'flex',
                             alignItems: 'center',
+                            flexWrap: 'wrap',
                             gap: '8px',
                           }}
                         >
@@ -460,28 +458,14 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
 
       {/* ER Diagram View */}
       {activeTab === 'diagram' && (
-        <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1rem',
-          }}
-        >
+        <div className="qa-section-card" style={{ padding: '1rem' }}>
           <SchemaDiagram metadata={metadata} databaseId={selectedDatabase} />
         </div>
       )}
 
       {/* Raw Prompt M-Schema View */}
       {activeTab === 'prompt' && (
-        <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.25rem',
-          }}
-        >
+        <div className="qa-section-card" style={{ padding: '1.25rem' }}>
           <div style={{ marginBottom: '10px' }}>
             <h3 style={{ fontSize: '14px', fontWeight: 700 }}>Prompt M-Schema Context</h3>
             <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>

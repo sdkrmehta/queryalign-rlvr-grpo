@@ -8,18 +8,24 @@ import {
 } from 'lucide-react';
 import { BENCHMARK_SUMMARY } from '../data/benchmarkData';
 
+const SpecRow: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  valueStyle?: React.CSSProperties;
+}> = ({ label, value, valueStyle }) => (
+  <div className="qa-kv-row">
+    <span style={{ color: 'var(--qa-text-muted)' }}>{label}</span>
+    <span className="qa-kv-value" style={valueStyle}>
+      {value}
+    </span>
+  </div>
+);
+
 export const ModelInfoPage: React.FC = () => {
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <div className="qa-page-container" style={{ maxWidth: '1280px' }}>
       {/* Header Banner */}
-      <div
-        style={{
-          backgroundColor: 'var(--qa-bg-card)',
-          border: '1px solid var(--qa-border)',
-          borderRadius: 'var(--qa-radius-md)',
-          padding: '1.5rem',
-        }}
-      >
+      <div className="qa-section-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div
             style={{
@@ -32,11 +38,12 @@ export const ModelInfoPage: React.FC = () => {
               justifyContent: 'center',
               color: 'var(--qa-accent)',
               border: '1px solid rgba(129, 150, 255, 0.3)',
+              flexShrink: 0,
             }}
           >
             <Cpu size={22} />
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h1 style={{ fontSize: '20px', fontWeight: 800 }}>Model Specifications & RLVR Architecture</h1>
             <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
               Technical design, QLoRA adapter hyperparameters, GRPO reinforcement learning policy, and SQLite sandbox defense.
@@ -46,113 +53,62 @@ export const ModelInfoPage: React.FC = () => {
       </div>
 
       {/* Grid: 4 Core Architectural Modules */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>
+      <div className="qa-grid-cards-lg">
         {/* Module 1: Base Model & Fine-Tuning */}
         <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-          }}
+          className="qa-section-card"
+          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Layers size={18} color="var(--qa-accent)" />
+            <Layers size={18} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
             <h2 style={{ fontSize: '15px', fontWeight: 700 }}>Base Foundation Model & QLoRA</h2>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Base Model</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>Qwen/Qwen2.5-Coder-1.5B-Instruct</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Parameters</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>1.54 Billion</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>QLoRA Rank (r)</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>16</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>QLoRA Alpha (&alpha;)</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>16 (Scaling = 1.0)</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Target Modules</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>All Linear (q, k, v, o, gate, up, down)</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Adapter SHA-256</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)', fontSize: '10px' }}>
-                {BENCHMARK_SUMMARY.adapterSha256.substring(0, 24)}...
-              </span>
-            </div>
+            <SpecRow label="Base Model" value="Qwen/Qwen2.5-Coder-1.5B-Instruct" />
+            <SpecRow label="Parameters" value="1.54 Billion" />
+            <SpecRow label="QLoRA Rank (r)" value="16" />
+            <SpecRow label="QLoRA Alpha (α)" value="16 (Scaling = 1.0)" />
+            <SpecRow label="Target Modules" value="All Linear (q, k, v, o, gate, up, down)" />
+            <SpecRow
+              label="Adapter SHA-256"
+              value={`${BENCHMARK_SUMMARY.adapterSha256.substring(0, 24)}...`}
+              valueStyle={{ fontSize: '10px' }}
+            />
           </div>
         </div>
 
         {/* Module 2: GRPO Policy Optimization */}
         <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-          }}
+          className="qa-section-card"
+          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Zap size={18} color="var(--qa-accent)" />
+            <Zap size={18} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
             <h2 style={{ fontSize: '15px', fontWeight: 700 }}>GRPO (Group Relative Policy Optimization)</h2>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Group Size (G)</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>8 Candidates per Query</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Exploration Sampling</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>T = 0.8, top_p = 0.95</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Advantage Formulation</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>Group Normalized: (R - &mu;) / &sigma;</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Critic Elimination</span>
-              <span style={{ fontWeight: 600, color: 'var(--qa-success)' }}>100% Value Model-Free</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>KL Divergence Term</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>Token-level penalty vs SFT Ref</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Optimization Steps</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>100 Iterations</span>
-            </div>
+            <SpecRow label="Group Size (G)" value="8 Candidates per Query" />
+            <SpecRow label="Exploration Sampling" value="T = 0.8, top_p = 0.95" />
+            <SpecRow label="Advantage Formulation" value="Group Normalized: (R - μ) / σ" />
+            <SpecRow
+              label="Critic Elimination"
+              value="100% Value Model-Free"
+              valueStyle={{ fontFamily: 'inherit', color: 'var(--qa-success)' }}
+            />
+            <SpecRow label="KL Divergence Term" value="Token-level penalty vs SFT Ref" />
+            <SpecRow label="Optimization Steps" value="100 Iterations" />
           </div>
         </div>
 
         {/* Module 3: Verifiable Reward Verification */}
         <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-          }}
+          className="qa-section-card"
+          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Sparkles size={18} color="var(--qa-accent)" />
+            <Sparkles size={18} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
             <h2 style={{ fontSize: '15px', fontWeight: 700 }}>Verifiable Reward Formulation</h2>
           </div>
 
@@ -186,46 +142,25 @@ export const ModelInfoPage: React.FC = () => {
 
         {/* Module 4: SQLite Sandbox & Security Isolation */}
         <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-          }}
+          className="qa-section-card"
+          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Shield size={18} color="var(--qa-success)" />
+            <Shield size={18} color="var(--qa-success)" style={{ flexShrink: 0 }} />
             <h2 style={{ fontSize: '15px', fontWeight: 700 }}>Deterministic Sandbox Security</h2>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>URI Mode</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>file:?mode=ro</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>PRAGMA Enforcement</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>PRAGMA query_only = ON</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>C-Authorizer Hook</span>
-              <span style={{ fontWeight: 600, color: 'var(--qa-success)' }}>sqlite3_set_authorizer Active</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Denied Operations</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>INSERT, UPDATE, DELETE, ATTACH</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Watchdog Instruction Limit</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>2.0s Deadline via progress_handler</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--qa-border)' }}>
-              <span style={{ color: 'var(--qa-text-muted)' }}>Max Bounded Rows</span>
-              <span style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)' }}>5,000 Rows Hard Limit</span>
-            </div>
+            <SpecRow label="URI Mode" value="file:?mode=ro" />
+            <SpecRow label="PRAGMA Enforcement" value="PRAGMA query_only = ON" />
+            <SpecRow
+              label="C-Authorizer Hook"
+              value="sqlite3_set_authorizer Active"
+              valueStyle={{ fontFamily: 'inherit', color: 'var(--qa-success)' }}
+            />
+            <SpecRow label="Denied Operations" value="INSERT, UPDATE, DELETE, ATTACH" />
+            <SpecRow label="Watchdog Instruction Limit" value="2.0s Deadline via progress_handler" />
+            <SpecRow label="Max Bounded Rows" value="5,000 Rows Hard Limit" />
           </div>
         </div>
       </div>

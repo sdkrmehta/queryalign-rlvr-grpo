@@ -51,31 +51,30 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
     >
       {/* Search Header */}
       <div
+        className="qa-flex-between-wrap"
         style={{
           padding: '10px 14px',
           backgroundColor: 'var(--qa-bg-elevated)',
           borderBottom: '1px solid var(--qa-border)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
           gap: '10px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Database size={15} color="var(--qa-accent)" />
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', minWidth: 0 }}>
+          <Database size={15} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
           <span style={{ fontSize: '13px', fontWeight: 600 }}>{databaseId}</span>
           <span style={{ fontSize: '11px', color: 'var(--qa-text-muted)' }}>
             ({tableEntries.length} tables, {foreignKeys.length} relations)
           </span>
         </div>
 
-        <div style={{ position: 'relative', width: '160px' }}>
+        <div style={{ position: 'relative', flex: '1 1 150px', minWidth: 0, maxWidth: '100%' }}>
           <Search size={13} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--qa-text-muted)' }} />
           <input
             type="text"
             placeholder="Filter tables..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
+            className="qa-input"
             style={{ width: '100%', padding: '4px 8px 4px 26px', fontSize: '11px' }}
           />
         </div>
@@ -146,7 +145,9 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          padding: '4px 6px',
+                          flexWrap: 'wrap',
+                          gap: '6px',
+                          padding: '6px',
                           borderRadius: '4px',
                           fontSize: '12px',
                           cursor: onInsertTerm ? 'pointer' : 'default',
@@ -155,8 +156,8 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
                         onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--qa-bg-elevated)')}
                         onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontFamily: 'var(--qa-font-mono)', fontWeight: 500, color: 'var(--qa-text-primary)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', minWidth: 0 }}>
+                          <span className="qa-wrap-anywhere" style={{ fontFamily: 'var(--qa-font-mono)', fontWeight: 500, color: 'var(--qa-text-primary)' }}>
                             {c.name}
                           </span>
                           <span style={{ fontSize: '11px', color: 'var(--qa-text-muted)', fontFamily: 'var(--qa-font-mono)' }}>
@@ -164,7 +165,7 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
                           </span>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', minWidth: 0 }}>
                           {isPk && (
                             <span
                               style={{

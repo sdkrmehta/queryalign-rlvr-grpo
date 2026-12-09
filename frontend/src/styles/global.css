@@ -14,13 +14,15 @@ html, body {
   color: var(--qa-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #root {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  width: 100%;
 }
 
 /* Custom Scrollbar */
@@ -195,4 +197,525 @@ code, pre {
 .qa-btn-ghost:hover {
   background-color: var(--qa-bg-elevated);
   color: var(--qa-text-primary);
+}
+
+.qa-input,
+.qa-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.qa-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.qa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.qa-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--qa-text-muted);
+  background-color: var(--qa-bg-elevated);
+  border-bottom: 1px solid var(--qa-border);
+  white-space: nowrap;
+}
+
+.qa-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--qa-border-subtle);
+  vertical-align: top;
+}
+
+.qa-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+@keyframes qa-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.qa-spin {
+  animation: qa-spin 1s linear infinite;
+}
+
+/* ==========================================================================
+   Responsive Layout Shell (Sidebar Drawer + Sticky Header + Content Grids)
+   ========================================================================== */
+.qa-app-shell {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background-color: var(--qa-bg-primary);
+}
+
+.qa-main-column {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+
+.qa-main-content {
+  flex: 1 1 auto;
+  padding: 1.5rem;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.qa-sidebar {
+  width: var(--qa-sidebar-width);
+  background-color: var(--qa-bg-sidebar);
+  border-right: 1px solid var(--qa-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 60;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+.qa-sidebar.is-collapsed {
+  width: var(--qa-sidebar-collapsed-width);
+}
+
+.qa-sidebar-header {
+  height: var(--qa-header-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--qa-border);
+  flex-shrink: 0;
+}
+
+.qa-sidebar.is-collapsed .qa-sidebar-header {
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.qa-sidebar-backdrop {
+  display: none;
+}
+
+.qa-mobile-menu-btn,
+.qa-mobile-close-btn {
+  display: none;
+}
+
+.qa-desktop-collapse-btn {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+.qa-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--qa-radius-sm);
+  font-size: 13px;
+  position: relative;
+}
+
+.qa-sidebar.is-collapsed .qa-nav-item {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.qa-header {
+  min-height: var(--qa-header-height);
+  background-color: var(--qa-bg-card);
+  border-bottom: 1px solid var(--qa-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 1.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.qa-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.qa-header-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.qa-header-title {
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--qa-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qa-header-db-pill {
+  font-size: 12px;
+  font-family: var(--qa-font-mono);
+  color: var(--qa-accent);
+  background-color: var(--qa-accent-subtle);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(129, 150, 255, 0.25);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.qa-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.qa-header-sandbox-badge,
+.qa-header-dialect {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.qa-header-api-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--qa-radius-sm);
+  white-space: nowrap;
+}
+
+.qa-header-theme-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--qa-radius-sm);
+  padding: 0;
+  justify-content: center;
+}
+
+/* Page & Component Grids */
+.qa-page-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.qa-section-card {
+  background-color: var(--qa-bg-card);
+  border: 1px solid var(--qa-border);
+  border-radius: var(--qa-radius-md);
+  padding: 1.5rem;
+  min-width: 0;
+}
+
+.qa-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(min(100%, 360px), 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.qa-grid-cards-lg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 1.5rem;
+}
+
+.qa-grid-cards-md {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 1rem;
+}
+
+.qa-grid-cards-sm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+
+.qa-flex-between-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.qa-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--qa-border);
+}
+
+.qa-kv-value {
+  font-weight: 600;
+  font-family: var(--qa-font-mono);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.qa-tabs-scroll {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.qa-tab-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.qa-wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .qa-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .qa-header-dialect {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .qa-main-content {
+    padding: 0.875rem;
+  }
+
+  .qa-page-container {
+    gap: 1rem;
+  }
+
+  .qa-section-card {
+    padding: 1rem;
+  }
+
+  .qa-card {
+    padding: 1rem;
+  }
+
+  .qa-grid-cards-lg {
+    gap: 1rem;
+  }
+
+  /* Mobile Slide-Over Drawer */
+  .qa-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: min(85vw, var(--qa-sidebar-width));
+    transform: translateX(-100%);
+    z-index: 80;
+    box-shadow: var(--qa-shadow-lg);
+  }
+
+  .qa-sidebar.is-collapsed {
+    width: min(85vw, var(--qa-sidebar-width));
+  }
+
+  .qa-sidebar.is-collapsed .qa-sidebar-header {
+    justify-content: space-between;
+    padding: 0 1rem;
+  }
+
+  .qa-sidebar.is-collapsed .qa-nav-item {
+    justify-content: flex-start;
+    padding: 10px 12px;
+  }
+
+  .qa-sidebar.is-mobile-open {
+    transform: translateX(0);
+  }
+
+  .qa-sidebar-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.55);
+    z-index: 75;
+    backdrop-filter: blur(2px);
+  }
+
+  .qa-mobile-menu-btn {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .qa-mobile-close-btn {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .qa-desktop-collapse-btn {
+    display: none;
+  }
+
+  /* Compact Mobile Header */
+  .qa-header {
+    padding: 0 0.75rem;
+    gap: 8px;
+  }
+
+  .qa-header-sandbox-badge {
+    display: none;
+  }
+
+  .qa-header-right {
+    gap: 6px;
+  }
+
+  .qa-header-db-pill {
+    max-width: 120px;
+    font-size: 11px;
+  }
+
+  .qa-header-api-btn {
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .qa-header-theme-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Touch Target Minimums (44x44px) & Readable Mobile Text */
+  .qa-nav-item {
+    min-height: 44px;
+    font-size: 14px;
+  }
+
+  .qa-touch-target {
+    min-height: 44px;
+    font-size: 12px !important;
+  }
+
+  .qa-touch-icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .qa-input,
+  .qa-select,
+  .qa-control-select {
+    min-height: 44px;
+    font-size: 14px !important;
+  }
+
+  .qa-mode-group {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qa-mode-btn {
+    min-height: 44px;
+    font-size: 12px !important;
+    padding: 6px 10px !important;
+  }
+
+  .qa-composer-control {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .qa-composer-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .qa-composer-actions .qa-btn-primary {
+    flex: 1 1 200px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .qa-header-separator,
+  .qa-header-db-pill {
+    display: none;
+  }
+
+  .qa-header-title {
+    font-size: 13px;
+  }
+
+  .qa-schema-subtabs {
+    width: 100%;
+    overflow-x: auto;
+  }
 }

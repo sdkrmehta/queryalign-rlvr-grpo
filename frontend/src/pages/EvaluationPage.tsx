@@ -17,21 +17,18 @@ export const EvaluationPage: React.FC = () => {
   const summary = BENCHMARK_SUMMARY;
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <div className="qa-page-container" style={{ maxWidth: '1280px' }}>
       {/* Header Banner */}
       <div
+        className="qa-section-card"
         style={{
-          backgroundColor: 'var(--qa-bg-card)',
-          border: '1px solid var(--qa-border)',
-          borderRadius: 'var(--qa-radius-md)',
-          padding: '1.5rem',
           display: 'flex',
           flexDirection: 'column',
           gap: '8px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
             <div
               style={{
                 width: '36px',
@@ -43,11 +40,12 @@ export const EvaluationPage: React.FC = () => {
                 justifyContent: 'center',
                 color: 'var(--qa-accent)',
                 border: '1px solid rgba(129, 150, 255, 0.3)',
+                flexShrink: 0,
               }}
             >
               <BarChart3 size={20} />
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h1 style={{ fontSize: '20px', fontWeight: 800 }}>Spider 1.0 Benchmark & Evaluation Report</h1>
               <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
                 {summary.evalMode === 'full' ? 'Full' : `Audited ${summary.evalMode}`} evaluation ({summary.nExamples.toLocaleString()} examples across {summary.evalDatabasesNote}).
@@ -56,6 +54,7 @@ export const EvaluationPage: React.FC = () => {
           </div>
 
           <div
+            className="qa-wrap-anywhere"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -67,16 +66,17 @@ export const EvaluationPage: React.FC = () => {
               padding: '6px 12px',
               borderRadius: 'var(--qa-radius-sm)',
               border: '1px solid var(--qa-border)',
+              maxWidth: '100%',
             }}
           >
-            <Hash size={13} />
+            <Hash size={13} style={{ flexShrink: 0 }} />
             <span>Adapter SHA-256: {summary.adapterSha256.substring(0, 16)}...</span>
           </div>
         </div>
       </div>
 
       {/* Core Key Metric Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+      <div className="qa-grid-cards-md">
         {/* Card 1: Greedy Pass@1 */}
         <div
           style={{
@@ -176,14 +176,7 @@ export const EvaluationPage: React.FC = () => {
       </div>
 
       {/* Alignment Progression Matrix */}
-      <div
-        style={{
-          backgroundColor: 'var(--qa-bg-card)',
-          border: '1px solid var(--qa-border)',
-          borderRadius: 'var(--qa-radius-md)',
-          padding: '1.5rem',
-        }}
-      >
+      <div className="qa-section-card">
         <div style={{ marginBottom: '1rem' }}>
           <h2 style={{ fontSize: '16px', fontWeight: 700 }}>Alignment Pipeline Progression Matrix</h2>
           <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
@@ -191,8 +184,8 @@ export const EvaluationPage: React.FC = () => {
           </p>
         </div>
 
-        <div style={{ overflowX: 'auto' }}>
-          <table className="qa-table" style={{ width: '100%' }}>
+        <div className="qa-table-wrap">
+          <table className="qa-table" style={{ minWidth: '640px' }}>
             <thead>
               <tr>
                 <th>Stage</th>
@@ -259,21 +252,18 @@ export const EvaluationPage: React.FC = () => {
       </div>
 
       {/* Consensus Breakdown & Telemetry Analysis */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
+      <div className="qa-grid-cards-lg">
         {/* Consensus Decision Status Distribution */}
         <div
+          className="qa-section-card"
           style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Vote size={18} color="var(--qa-accent)" />
+            <Vote size={18} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
             <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Majority@8 Decision Telemetry</h3>
           </div>
           <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
@@ -295,7 +285,7 @@ export const EvaluationPage: React.FC = () => {
                     border: '1px solid var(--qa-border)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                  <div className="qa-flex-between-wrap" style={{ gap: '6px', marginBottom: '4px' }}>
                     <span style={{ fontSize: '12px', fontWeight: 700, color: isElected ? 'var(--qa-success)' : isLowConf ? 'var(--qa-warning)' : 'var(--qa-text-primary)' }}>
                       {key.replace(/_/g, ' ')}
                     </span>
@@ -303,9 +293,9 @@ export const EvaluationPage: React.FC = () => {
                       {item.count} queries ({item.pct}%)
                     </span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--qa-text-muted)' }}>
+                  <div className="qa-flex-between-wrap" style={{ gap: '6px', fontSize: '11px', color: 'var(--qa-text-muted)' }}>
                     <span>{item.meaning}</span>
-                    <span style={{ fontWeight: 700, color: item.accuracy >= 80 ? 'var(--qa-success)' : 'var(--qa-text-secondary)', marginLeft: '8px', flexShrink: 0 }}>
+                    <span style={{ fontWeight: 700, color: item.accuracy >= 80 ? 'var(--qa-success)' : 'var(--qa-text-secondary)', flexShrink: 0 }}>
                       {item.accuracy.toFixed(1)}% Acc
                     </span>
                   </div>
@@ -317,18 +307,15 @@ export const EvaluationPage: React.FC = () => {
 
         {/* Verifiable Reward Formulations */}
         <div
+          className="qa-section-card"
           style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Award size={18} color="var(--qa-accent)" />
+            <Award size={18} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
             <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Verifiable Reward Functions</h3>
           </div>
           <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
@@ -346,7 +333,7 @@ export const EvaluationPage: React.FC = () => {
                   border: '1px solid var(--qa-border)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div className="qa-flex-between-wrap" style={{ gap: '6px' }}>
                   <span style={{ fontSize: '12px', fontWeight: 700, fontFamily: 'var(--qa-font-mono)', color: 'var(--qa-accent)' }}>
                     {reward.name}
                   </span>

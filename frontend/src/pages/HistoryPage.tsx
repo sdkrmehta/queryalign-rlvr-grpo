@@ -113,23 +113,20 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className="qa-page-container" style={{ maxWidth: '1200px' }}>
       {/* Header and Controls */}
       <div
+        className="qa-section-card"
         style={{
-          backgroundColor: 'var(--qa-bg-card)',
-          border: '1px solid var(--qa-border)',
-          borderRadius: 'var(--qa-radius-md)',
-          padding: '1.25rem',
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
+        <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
+          <div style={{ minWidth: 0, flex: '1 1 240px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <History size={20} color="var(--qa-accent)" />
+              <History size={20} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
               <h2 style={{ fontSize: '18px', fontWeight: 800 }}>Query History & Telemetry Log</h2>
             </div>
             <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
@@ -137,20 +134,22 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <button
+              type="button"
               onClick={handleExportCsv}
               disabled={filteredItems.length === 0}
-              className="qa-btn-ghost"
+              className="qa-btn-ghost qa-touch-target"
               style={{ fontSize: '12px', gap: '6px' }}
             >
               <Download size={14} />
               <span>Export CSV</span>
             </button>
             <button
+              type="button"
               onClick={handleClearAll}
               disabled={historyItems.length === 0}
-              className="qa-btn-ghost"
+              className="qa-btn-ghost qa-touch-target"
               style={{ fontSize: '12px', gap: '6px', color: 'var(--qa-danger)' }}
             >
               <Trash2 size={14} />
@@ -162,7 +161,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         {/* Filter Toolbar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', paddingTop: '4px' }}>
           {/* Search Input */}
-          <div style={{ position: 'relative', flex: '1 1 240px' }}>
+          <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 0 }}>
             <Search
               size={14}
               style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--qa-text-muted)' }}
@@ -182,7 +181,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             value={selectedDb}
             onChange={e => setSelectedDb(e.target.value)}
             className="qa-select"
-            style={{ width: '160px', height: '34px', fontSize: '12px' }}
+            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '200px', height: '34px', fontSize: '12px' }}
           >
             <option value="all">All Databases</option>
             {uniqueDatabases.map(db => (
@@ -197,7 +196,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             value={selectedStatus}
             onChange={e => setSelectedStatus(e.target.value)}
             className="qa-select"
-            style={{ width: '140px', height: '34px', fontSize: '12px' }}
+            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '180px', height: '34px', fontSize: '12px' }}
           >
             <option value="all">All Statuses</option>
             <option value="success">Success</option>
@@ -211,7 +210,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             value={selectedMode}
             onChange={e => setSelectedMode(e.target.value)}
             className="qa-select"
-            style={{ width: '150px', height: '34px', fontSize: '12px' }}
+            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '180px', height: '34px', fontSize: '12px' }}
           >
             <option value="all">All Modes</option>
             <option value="greedy">Greedy (Pass@1)</option>
@@ -220,8 +219,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
 
           {/* Favorites Filter */}
           <button
+            type="button"
             onClick={() => setOnlyFavorites(!onlyFavorites)}
-            className="qa-btn-ghost"
+            className="qa-btn-ghost qa-touch-target"
             style={{
               height: '34px',
               fontSize: '12px',
@@ -276,6 +276,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   flexDirection: 'column',
                   gap: '10px',
                   transition: 'border-color 0.15s ease',
+                  minWidth: 0,
                 }}
               >
                 {/* Meta Row */}
@@ -363,27 +364,30 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   </div>
 
                   {/* Actions */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                     <button
+                      type="button"
                       onClick={() => handleToggleFavorite(item.id)}
-                      className="qa-btn-ghost"
+                      className="qa-btn-ghost qa-touch-icon"
                       style={{ padding: '4px', color: item.isFavorite ? '#EAB308' : 'var(--qa-text-muted)' }}
                       title={item.isFavorite ? 'Remove Favorite' : 'Mark as Favorite'}
                     >
                       <Star size={15} fill={item.isFavorite ? '#EAB308' : 'none'} />
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleCopySql(item.id, item.sql)}
                       disabled={!item.sql}
-                      className="qa-btn-ghost"
+                      className="qa-btn-ghost qa-touch-icon"
                       style={{ padding: '4px' }}
                       title="Copy SQL to Clipboard"
                     >
                       {isCopied ? <Check size={15} color="var(--qa-success)" /> : <Copy size={15} />}
                     </button>
                     <button
+                      type="button"
                       onClick={() => onLoadQueryIntoWorkspace(item.question, item.databaseId, item.mode)}
-                      className="qa-btn-primary"
+                      className="qa-btn-primary qa-touch-target"
                       style={{ padding: '4px 10px', fontSize: '11px', gap: '4px' }}
                       title="Load into Query Workspace"
                     >
@@ -391,8 +395,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                       <span>Run in Workspace</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleDeleteItem(item.id)}
-                      className="qa-btn-ghost"
+                      className="qa-btn-ghost qa-touch-icon"
                       style={{ padding: '4px', color: 'var(--qa-danger)' }}
                       title="Delete from History"
                     >
@@ -402,7 +407,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                 </div>
 
                 {/* Natural Language Question */}
-                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>
+                <div className="qa-wrap-anywhere" style={{ fontSize: '14px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>
                   {item.question}
                 </div>
 

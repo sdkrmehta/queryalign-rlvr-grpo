@@ -25,19 +25,20 @@ export const SchemaDiagram: React.FC<SchemaDiagramProps> = ({
   const foreignKeys = metadata.foreign_keys || [];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
       {/* Controls Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="qa-flex-between-wrap" style={{ gap: '8px' }}>
         <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--qa-text-secondary)' }}>
           {tables.length} Entities &nbsp;|&nbsp; {foreignKeys.length} Foreign Key Relations
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '11px', color: 'var(--qa-text-muted)' }}>Layout:</span>
           <select
             value={direction}
             onChange={e => setDirection(e.target.value as 'row' | 'column')}
-            style={{ padding: '3px 8px', fontSize: '11px' }}
+            className="qa-select"
+            style={{ width: 'auto', padding: '3px 8px', fontSize: '11px' }}
           >
             <option value="row">Grid / Horizontal</option>
             <option value="column">Stacked / Vertical</option>
@@ -55,9 +56,11 @@ export const SchemaDiagram: React.FC<SchemaDiagramProps> = ({
             {foreignKeys.map((fk, idx) => (
               <span
                 key={idx}
+                className="qa-wrap-anywhere"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
                   gap: '6px',
                   backgroundColor: 'var(--qa-bg-card)',
                   border: '1px solid var(--qa-border)',
@@ -66,9 +69,10 @@ export const SchemaDiagram: React.FC<SchemaDiagramProps> = ({
                   fontSize: '11px',
                   fontFamily: 'var(--qa-font-mono)',
                   color: 'var(--qa-text-secondary)',
+                  maxWidth: '100%',
                 }}
               >
-                <Link2 size={12} color="var(--qa-accent)" />
+                <Link2 size={12} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
                 <strong style={{ color: 'var(--qa-accent)' }}>
                   {fk.from_table}.{fk.from_column}
                 </strong>
@@ -86,7 +90,7 @@ export const SchemaDiagram: React.FC<SchemaDiagramProps> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: direction === 'row' ? 'repeat(auto-fit, minmax(240px, 1fr))' : '1fr',
+          gridTemplateColumns: direction === 'row' ? 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' : '1fr',
           gap: '14px',
         }}
       >
@@ -141,6 +145,8 @@ export const SchemaDiagram: React.FC<SchemaDiagramProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '6px',
                         fontSize: '12px',
                         fontFamily: 'var(--qa-font-mono)',
                       }}

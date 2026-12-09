@@ -154,18 +154,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const buildDefaultTarget = getBuildTimeApiBase() || 'Same-Origin';
 
   return (
-    <div style={{ maxWidth: '960px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <div className="qa-page-container" style={{ maxWidth: '960px' }}>
       {/* Header Banner */}
-      <div
-        style={{
-          backgroundColor: 'var(--qa-bg-card)',
-          border: '1px solid var(--qa-border)',
-          borderRadius: 'var(--qa-radius-md)',
-          padding: '1.5rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <div className="qa-section-card">
+        <div className="qa-flex-between-wrap">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
             <div
               style={{
                 width: '36px',
@@ -177,11 +170,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 justifyContent: 'center',
                 color: 'var(--qa-accent)',
                 border: '1px solid rgba(129, 150, 255, 0.3)',
+                flexShrink: 0,
               }}
             >
               <Settings size={20} />
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h1 style={{ fontSize: '18px', fontWeight: 800 }}>System Settings & Preferences</h1>
               <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
                 Configure remote/local backend endpoint, API authentication token, default inference mode, and theme.
@@ -212,20 +206,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </div>
 
       {/* Preferences Sections */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minWidth: 0 }}>
         {/* Backend Endpoint, Auth Token & Health Check */}
-        <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
-            <div>
+        <div className="qa-section-card">
+          <div className="qa-flex-between-wrap" style={{ marginBottom: '12px' }}>
+            <div style={{ minWidth: 0, flex: '1 1 240px' }}>
               <h2 style={{ fontSize: '15px', fontWeight: 700 }}>Backend Serving Connection</h2>
-              <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
+              <div className="qa-wrap-anywhere" style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
                 Active API target: <code>{activeApiTarget}</code> (Build default: <code>{buildDefaultTarget}</code>)
               </div>
             </div>
@@ -234,7 +221,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               type="button"
               onClick={runConnectionProbe}
               disabled={isCheckingHealth}
-              className="qa-btn-ghost"
+              className="qa-btn-ghost qa-touch-target"
               style={{ gap: '6px', border: '1px solid var(--qa-border)' }}
             >
               <RefreshCw size={14} className={isCheckingHealth ? 'qa-spin' : ''} />
@@ -245,7 +232,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <form onSubmit={handleSaveApiConfig} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div>
               <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                <Link2 size={13} color="var(--qa-accent)" />
+                <Link2 size={13} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
                 <span>Runtime Backend URL Override (HTTPS Tunnel / Local API)</span>
               </label>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -255,9 +242,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   onChange={e => setApiUrlInput(e.target.value)}
                   placeholder="https://your-tunnel.trycloudflare.com (leave blank for build default)"
                   className="qa-input"
-                  style={{ flex: '1 1 320px', padding: '8px 12px', fontSize: '12px', fontFamily: 'var(--qa-font-mono)' }}
+                  style={{ flex: '1 1 220px', minWidth: 0, padding: '8px 12px', fontSize: '12px', fontFamily: 'var(--qa-font-mono)' }}
                 />
-                <button type="button" onClick={handleResetApiUrl} className="qa-btn-ghost" style={{ border: '1px solid var(--qa-border)', fontSize: '12px' }}>
+                <button type="button" onClick={handleResetApiUrl} className="qa-btn-ghost qa-touch-target" style={{ border: '1px solid var(--qa-border)', fontSize: '12px' }}>
                   <RotateCcw size={13} />
                   <span>Reset URL</span>
                 </button>
@@ -269,7 +256,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
             <div>
               <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                <KeyRound size={13} color="var(--qa-accent)" />
+                <KeyRound size={13} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
                 <span>API Auth Token (Optional — matches backend API_AUTH_TOKEN)</span>
               </label>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -279,18 +266,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   onChange={e => setApiTokenInput(e.target.value)}
                   placeholder="Leave blank if API_AUTH_TOKEN is unset on your local server"
                   className="qa-input"
-                  style={{ flex: '1 1 320px', padding: '8px 12px', fontSize: '12px', fontFamily: 'var(--qa-font-mono)' }}
+                  style={{ flex: '1 1 220px', minWidth: 0, padding: '8px 12px', fontSize: '12px', fontFamily: 'var(--qa-font-mono)' }}
                 />
                 {apiTokenInput && (
-                  <button type="button" onClick={handleClearApiToken} className="qa-btn-ghost" style={{ border: '1px solid var(--qa-border)', fontSize: '12px' }}>
+                  <button type="button" onClick={handleClearApiToken} className="qa-btn-ghost qa-touch-target" style={{ border: '1px solid var(--qa-border)', fontSize: '12px' }}>
                     <span>Clear Token</span>
                   </button>
                 )}
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <button type="submit" className="qa-btn-primary" style={{ fontSize: '12px', padding: '8px 16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button type="submit" className="qa-btn-primary qa-touch-target" style={{ fontSize: '12px', padding: '8px 16px' }}>
                 <Check size={14} />
                 <span>Save &amp; Test Connection</span>
               </button>
@@ -368,27 +355,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         {/* Appearance Section */}
-        <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-          }}
-        >
+        <div className="qa-section-card">
           <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>Appearance & Theme</h2>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
+          <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
+            <div style={{ flex: '1 1 240px', minWidth: 0 }}>
               <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>Interface Theme</div>
               <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
                 Toggle between the dark engineering workbench palette and the high-contrast light theme.
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <button
+                type="button"
                 onClick={() => handleThemeChange('dark')}
-                className="qa-btn-ghost"
+                className="qa-btn-ghost qa-touch-target"
                 style={{
                   backgroundColor: theme === 'dark' ? 'var(--qa-accent-subtle)' : 'transparent',
                   color: theme === 'dark' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
@@ -399,8 +380,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <span>Dark Theme</span>
               </button>
               <button
+                type="button"
                 onClick={() => handleThemeChange('light')}
-                className="qa-btn-ghost"
+                className="qa-btn-ghost qa-touch-target"
                 style={{
                   backgroundColor: theme === 'light' ? 'var(--qa-accent-subtle)' : 'transparent',
                   color: theme === 'light' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
@@ -415,27 +397,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         {/* Inference Mode Section */}
-        <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-          }}
-        >
+        <div className="qa-section-card">
           <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>Default Inference Mode</h2>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
+          <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
+            <div style={{ flex: '1 1 240px', minWidth: 0 }}>
               <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>Default Strategy</div>
               <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
                 Choose default mode for new queries: Greedy Pass@1 (fast single-shot) or Majority@8 (self-consistency search).
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <button
+                type="button"
                 onClick={() => handleModeChange('greedy')}
-                className="qa-btn-ghost"
+                className="qa-btn-ghost qa-touch-target"
                 style={{
                   backgroundColor: defaultMode === 'greedy' ? 'var(--qa-accent-subtle)' : 'transparent',
                   color: defaultMode === 'greedy' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
@@ -446,8 +422,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <span>Greedy (Pass@1)</span>
               </button>
               <button
+                type="button"
                 onClick={() => handleModeChange('majority8')}
-                className="qa-btn-ghost"
+                className="qa-btn-ghost qa-touch-target"
                 style={{
                   backgroundColor: defaultMode === 'majority8' ? 'var(--qa-accent-subtle)' : 'transparent',
                   color: defaultMode === 'majority8' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
@@ -462,17 +439,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         {/* Data & History Storage */}
-        <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-          }}
-        >
+        <div className="qa-section-card">
           <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>Local Storage & History</h2>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
+          <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
+            <div style={{ flex: '1 1 240px', minWidth: 0 }}>
               <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>Purge Saved History</div>
               <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
                 Delete all cached queries, SQL responses, and telemetry from your browser&apos;s local storage.
@@ -480,9 +450,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
 
             <button
+              type="button"
               onClick={handleClearHistory}
-              className="qa-btn-ghost"
-              style={{ color: 'var(--qa-danger)', gap: '6px' }}
+              className="qa-btn-ghost qa-touch-target"
+              style={{ color: 'var(--qa-danger)', gap: '6px', border: '1px solid var(--qa-border)' }}
             >
               <Trash2 size={14} />
               <span>Clear History</span>
@@ -491,23 +462,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         {/* Security Policy Information */}
-        <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-          }}
-        >
+        <div className="qa-section-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Shield size={16} color="var(--qa-success)" />
+            <Shield size={16} color="var(--qa-success)" style={{ flexShrink: 0 }} />
             <h2 style={{ fontSize: '15px', fontWeight: 700 }}>Active Sandbox Safeguards (Immutable)</h2>
           </div>
           <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginBottom: '12px' }}>
             These sandbox policies are enforced strictly at the C and SQLite virtual machine layer in the backend:
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px', fontSize: '12px' }}>
+          <div className="qa-grid-cards-sm" style={{ fontSize: '12px' }}>
             <div style={{ padding: '8px', backgroundColor: 'var(--qa-bg-elevated)', borderRadius: '4px', border: '1px solid var(--qa-border)' }}>
               <strong>URI Mode:</strong> <code>file:?mode=ro</code>
             </div>

@@ -44,10 +44,8 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
 
   return (
     <div
+      className="qa-section-card"
       style={{
-        backgroundColor: 'var(--qa-bg-card)',
-        border: '1px solid var(--qa-border)',
-        borderRadius: 'var(--qa-radius-md)',
         padding: '1.25rem',
         boxShadow: 'var(--qa-shadow-sm)',
         display: 'flex',
@@ -67,9 +65,9 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
           borderBottom: '1px solid var(--qa-border-subtle)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Database size={15} color="var(--qa-accent)" />
-          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>
+        <div className="qa-composer-control" style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <Database size={15} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)', whiteSpace: 'nowrap' }}>
             Target Database:
           </span>
           <select
@@ -79,11 +77,15 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
               setSelectedDatabase(val);
               onDatabaseChange?.(val);
             }}
+            className="qa-control-select"
             style={{
               padding: '5px 10px',
               fontSize: '12px',
               fontWeight: 500,
               cursor: 'pointer',
+              flex: '1 1 auto',
+              minWidth: 0,
+              maxWidth: '100%',
             }}
           >
             {databases.map(db => (
@@ -95,19 +97,23 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
         </div>
 
         {/* Model Variant Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers size={15} color="var(--qa-accent)" />
-          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>
+        <div className="qa-composer-control" style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <Layers size={15} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)', whiteSpace: 'nowrap' }}>
             Model:
           </span>
           <select
             value={modelChoice}
             onChange={e => setModelChoice(e.target.value as ModelChoice)}
+            className="qa-control-select"
             style={{
               padding: '5px 10px',
               fontSize: '12px',
               fontWeight: 500,
               cursor: 'pointer',
+              flex: '1 1 auto',
+              minWidth: 0,
+              maxWidth: '100%',
             }}
           >
             {MODEL_VARIANTS.map(variant => (
@@ -119,23 +125,27 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
         </div>
 
         {/* Inference Mode Toggle: Greedy vs Majority@8 */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Cpu size={15} color="var(--qa-accent)" />
-          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)', marginRight: '4px' }}>
+        <div className="qa-composer-control" style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flexWrap: 'wrap' }}>
+          <Cpu size={15} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)', marginRight: '4px', whiteSpace: 'nowrap' }}>
             Mode:
           </span>
 
           <div
+            className="qa-mode-group"
             style={{
               display: 'inline-flex',
               backgroundColor: 'var(--qa-bg-elevated)',
               border: '1px solid var(--qa-border)',
               borderRadius: 'var(--qa-radius-sm)',
               padding: '2px',
+              maxWidth: '100%',
             }}
           >
             <button
+              type="button"
               onClick={() => setMode('greedy')}
+              className="qa-mode-btn"
               style={{
                 padding: '4px 10px',
                 fontSize: '11px',
@@ -149,7 +159,9 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
               Greedy Pass@1
             </button>
             <button
+              type="button"
               onClick={() => setMode('majority8')}
+              className="qa-mode-btn"
               style={{
                 padding: '4px 10px',
                 fontSize: '11px',
@@ -185,16 +197,18 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
             {sampleList.slice(0, 4).map((q, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => setQuestion(q)}
-                className="qa-btn-ghost"
+                className="qa-btn-ghost qa-touch-target qa-wrap-anywhere"
                 style={{
                   fontSize: '12px',
-                  padding: '4px 10px',
+                  padding: '6px 10px',
                   backgroundColor: 'var(--qa-bg-elevated)',
                   border: '1px solid var(--qa-border)',
                   borderRadius: 'var(--qa-radius-sm)',
                   color: 'var(--qa-text-secondary)',
                   textAlign: 'left',
+                  maxWidth: '100%',
                 }}
               >
                 {q}
@@ -222,10 +236,11 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
       </div>
 
       {/* Bottom Actions Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="qa-composer-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <button
+          type="button"
           onClick={onClear}
-          className="qa-btn-ghost"
+          className="qa-btn-ghost qa-touch-target"
           disabled={!question && !isLoading}
           style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}
         >
@@ -233,22 +248,23 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
           Clear Input
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button
+            type="button"
             onClick={onGenerate}
             disabled={!question.trim() || isLoading}
-            className="qa-btn-primary"
+            className="qa-btn-primary qa-touch-target"
             style={{ padding: '8px 20px', fontSize: '13px' }}
           >
             {isLoading ? (
               <>
-                <RefreshCw size={15} className="qa-spin" style={{ animation: 'spin 1s linear infinite' }} />
-                Generating & Executing...
+                <RefreshCw size={15} className="qa-spin" />
+                Generating &amp; Executing...
               </>
             ) : (
               <>
                 <Sparkles size={15} />
-                Generate & Execute SQL
+                Generate &amp; Execute SQL
               </>
             )}
           </button>

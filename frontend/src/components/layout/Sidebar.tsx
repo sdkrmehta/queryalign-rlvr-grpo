@@ -3,12 +3,10 @@ import {
   Sparkles,
   History,
   BarChart3,
-  Cpu,
   Database,
   Settings,
   ChevronLeft,
   ChevronRight,
-  Shield,
   X,
 } from 'lucide-react';
 import { ActivePage } from '../../types';
@@ -44,11 +42,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [mobileOpen, setMobileOpen]);
 
   const navItems: { id: ActivePage; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'workspace', label: 'Query Workspace', icon: <Sparkles size={17} /> },
-    { id: 'history', label: 'Query History', icon: <History size={17} />, badge: historyCount },
-    { id: 'evaluation', label: 'Evaluation Dashboard', icon: <BarChart3 size={17} /> },
-    { id: 'model-info', label: 'Model Information', icon: <Cpu size={17} /> },
-    { id: 'schema-explorer', label: 'Schema Explorer', icon: <Database size={17} /> },
+    { id: 'workspace', label: 'Workspace', icon: <Sparkles size={17} /> },
+    { id: 'schema-explorer', label: 'Schema', icon: <Database size={17} /> },
+    { id: 'history', label: 'History', icon: <History size={17} />, badge: historyCount },
+    { id: 'benchmarks', label: 'Benchmarks', icon: <BarChart3 size={17} /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={17} /> },
   ];
 
@@ -68,36 +65,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         aria-hidden="true"
       />
       <aside className={asideClasses}>
-        {/* Top Branding Section */}
         <div>
           <div className="qa-sidebar-header">
-            {showFullContent ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background: 'linear-gradient(135deg, #8196FF 0%, #465DC8 100%)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#FFFFFF',
-                    fontWeight: 800,
-                    fontSize: '16px',
-                    boxShadow: '0 2px 8px rgba(129, 150, 255, 0.3)',
-                  }}
-                >
-                  ⚡
-                </div>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: '16px', lineHeight: 1.1 }}>QueryAlign</div>
-                  <div style={{ fontSize: '10px', color: 'var(--qa-text-muted)', fontWeight: 600 }}>
-                    RLVR + GRPO SQL AI
-                  </div>
-                </div>
-              </div>
-            ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div
                 style={{
                   width: '32px',
@@ -110,11 +80,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   color: '#FFFFFF',
                   fontWeight: 800,
                   fontSize: '16px',
+                  boxShadow: '0 2px 8px rgba(129, 150, 255, 0.3)',
+                  flexShrink: 0,
                 }}
               >
                 ⚡
               </div>
-            )}
+              {showFullContent && (
+                <div style={{ fontWeight: 800, fontSize: '16px', lineHeight: 1.1 }}>
+                  QueryAlign
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -137,7 +114,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
 
-          {/* Navigation List */}
           <nav style={{ padding: '12px 8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {navItems.map(item => {
               const isActive = activePage === item.id;
@@ -180,24 +156,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
           </nav>
         </div>
-
-        {/* Bottom Telemetry Card (when expanded) */}
-        {showFullContent && (
-          <div style={{ padding: '12px', margin: '8px', backgroundColor: 'var(--qa-bg-card)', border: '1px solid var(--qa-border)', borderRadius: 'var(--qa-radius-md)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-              <Shield size={13} color="var(--qa-success)" />
-              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--qa-success)', textTransform: 'uppercase' }}>
-                Sandbox Enforced
-              </span>
-            </div>
-            <div style={{ fontSize: '10px', color: 'var(--qa-text-muted)', display: 'flex', flexDirection: 'column', gap: '2px', fontFamily: 'var(--qa-font-mono)' }}>
-              <div>&bull; URI: file:?mode=ro</div>
-              <div>&bull; PRAGMA: query_only=ON</div>
-              <div>&bull; SQLite C Authorizer Active</div>
-              <div>&bull; VM Progress: 2.0s limit</div>
-            </div>
-          </div>
-        )}
       </aside>
     </>
   );

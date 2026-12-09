@@ -3,16 +3,16 @@ import {
   Database,
   Search,
   Code2,
-  Network,
   FileText,
   Key,
   Link2,
   ArrowRight,
   ChevronDown,
   ChevronRight,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { DatabaseMetadata } from '../types';
-import { SchemaDiagram } from '../components/schema/SchemaDiagram';
 
 interface SchemaExplorerPageProps {
   databases: string[];
@@ -31,14 +31,14 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
   schemaPromptText,
   onNavigateToWorkspaceWithQuery,
 }) => {
-  const [activeTab, setActiveTab] = useState<'tables' | 'diagram' | 'prompt'>('tables');
+  const [activeTab, setActiveTab] = useState<'tables' | 'prompt'>('tables');
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedTables, setExpandedTables] = useState<Record<string, boolean>>({});
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const tables = metadata?.tables || {};
   const tableEntries = Object.entries(tables);
   const foreignKeys = metadata?.foreign_keys || [];
-
   const totalColumns = tableEntries.reduce((acc, [, t]) => acc + (t.columns?.length || 0), 0);
 
   const toggleTable = (name: string) => {
@@ -55,6 +55,13 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
     setExpandedTables({});
   };
 
+  const handleCopyPrompt = () => {
+    if (!schemaPromptText) return;
+    navigator.clipboard.writeText(schemaPromptText);
+    setCopiedPrompt(true);
+    setTimeout(() => setCopiedPrompt(false), 1800);
+  };
+
   const filteredTables = tableEntries.filter(([name, data]) => {
     if (!searchTerm.trim()) return true;
     const q = searchTerm.toLowerCase();
@@ -64,44 +71,21 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
 
   return (
     <div className="qa-page-container" style={{ maxWidth: '1280px' }}>
-      {/* Header & Database Selection Toolbar */}
-      <div
-        className="qa-section-card"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-        }}
-      >
+      {/* Compact Header & Database Selector */}
+      <div className="qa-section-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '1.1rem 1.25rem' }}>
         <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 240px' }}>
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--qa-accent-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--qa-accent)',
-                border: '1px solid rgba(129, 150, 255, 0.3)',
-                flexShrink: 0,
-              }}
-            >
-              <Database size={20} />
-            </div>
+            <Database size={20} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
-              <h1 style={{ fontSize: '18px', fontWeight: 800 }}>Database Schema Explorer</h1>
-              <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
-                Inspect table structures, primary keys, foreign key relations, and prompt encodings across active databases.
-              </p>
+              <h1 style={{ fontSize: '18px', fontWeight: 800 }}>Schema Explorer</h1>
+              <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
+                {tableEntries.length} tables · {totalColumns} columns · {foreignKeys.length} foreign keys
+              </div>
             </div>
           </div>
 
-          {/* Database Selector Dropdown */}
           <div className="qa-composer-control" style={{ display: 'flex', alignItems: 'center', gap: '8px', maxWidth: '100%' }}>
-            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--qa-text-muted)', whiteSpace: 'nowrap' }}>Database:</span>
+            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--qa-text-muted)', whiteSpace: 'nowrap' }}>Database</span>
             <select
               value={selectedDatabase}
               onChange={e => setSelectedDatabase(e.target.value)}
@@ -116,38 +100,10 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
             </select>
           </div>
         </div>
-
-        {/* Telemetry Stats Bar */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.5rem 1.5rem',
-            paddingTop: '8px',
-            borderTop: '1px solid var(--qa-border)',
-            fontSize: '12px',
-            color: 'var(--qa-text-secondary)',
-          }}
-        >
-          <div>
-            <span style={{ color: 'var(--qa-text-muted)' }}>Tables: </span>
-            <strong style={{ color: 'var(--qa-text-primary)' }}>{tableEntries.length}</strong>
-          </div>
-          <div>
-            <span style={{ color: 'var(--qa-text-muted)' }}>Columns: </span>
-            <strong style={{ color: 'var(--qa-text-primary)' }}>{totalColumns}</strong>
-          </div>
-          <div>
-            <span style={{ color: 'var(--qa-text-muted)' }}>Foreign Keys: </span>
-            <strong style={{ color: 'var(--qa-text-primary)' }}>{foreignKeys.length}</strong>
-          </div>
-        </div>
       </div>
 
-      {/* Tabs and Content Toolbar */}
+      {/* Tabs & Table Filter Toolbar */}
       <div className="qa-flex-between-wrap">
-        {/* Navigation Tabs */}
         <div
           className="qa-tabs-scroll"
           style={{
@@ -171,22 +127,7 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
             }}
           >
             <Code2 size={14} />
-            <span>Structured Tables ({tableEntries.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('diagram')}
-            className="qa-btn-ghost qa-tab-pill qa-touch-target"
-            style={{
-              padding: '6px 14px',
-              fontSize: '12px',
-              backgroundColor: activeTab === 'diagram' ? 'var(--qa-bg-card)' : 'transparent',
-              color: activeTab === 'diagram' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
-              boxShadow: activeTab === 'diagram' ? 'var(--qa-shadow-sm)' : 'none',
-            }}
-          >
-            <Network size={14} />
-            <span>Entity Relationship Diagram</span>
+            <span>Tables ({tableEntries.length})</span>
           </button>
           <button
             type="button"
@@ -201,11 +142,10 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
             }}
           >
             <FileText size={14} />
-            <span>Prompt M-Schema</span>
+            <span>M-Schema</span>
           </button>
         </div>
 
-        {/* Tab-specific Toolbar (for Tables view) */}
         {activeTab === 'tables' && (
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', flex: '1 1 260px', minWidth: 0, maxWidth: '100%' }}>
             <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 0 }}>
@@ -215,7 +155,7 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
               />
               <input
                 type="text"
-                placeholder="Filter tables/columns..."
+                placeholder="Filter tables or columns..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 className="qa-input"
@@ -232,28 +172,72 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
         )}
       </div>
 
-      {/* Main Content Area */}
+      {/* Foreign Key Overview (when available in Tables view) */}
+      {activeTab === 'tables' && foreignKeys.length > 0 && (
+        <div
+          style={{
+            backgroundColor: 'var(--qa-bg-elevated)',
+            padding: '10px 12px',
+            borderRadius: 'var(--qa-radius-sm)',
+            border: '1px solid var(--qa-border)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--qa-text-muted)', textTransform: 'uppercase' }}>
+            Relations:
+          </span>
+          {foreignKeys.map((fk, idx) => (
+            <span
+              key={idx}
+              className="qa-wrap-anywhere"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                backgroundColor: 'var(--qa-bg-card)',
+                border: '1px solid var(--qa-border)',
+                borderRadius: 'var(--qa-radius-sm)',
+                padding: '3px 8px',
+                fontSize: '11px',
+                fontFamily: 'var(--qa-font-mono)',
+                color: 'var(--qa-text-secondary)',
+              }}
+            >
+              <Link2 size={11} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
+              <strong style={{ color: 'var(--qa-accent)' }}>
+                {fk.from_table}.{fk.from_column}
+              </strong>
+              &rarr; {fk.to_table}.{fk.to_column}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Tables List */}
       {activeTab === 'tables' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {filteredTables.length === 0 ? (
             <div
               style={{
-                padding: '2.5rem',
+                padding: '2rem',
                 textAlign: 'center',
                 backgroundColor: 'var(--qa-bg-card)',
                 border: '1px solid var(--qa-border)',
                 borderRadius: 'var(--qa-radius-md)',
                 color: 'var(--qa-text-muted)',
+                fontSize: '13px',
               }}
             >
-              No tables or columns match "{searchTerm}".
+              {tableEntries.length === 0
+                ? 'Connect to backend in Settings to load schema metadata.'
+                : `No tables or columns match "${searchTerm}".`}
             </div>
           ) : (
             filteredTables.map(([tableName, tableData]) => {
               const isExpanded = expandedTables[tableName] ?? true;
-              const relatedFks = foreignKeys.filter(
-                fk => fk.from_table === tableName || fk.to_table === tableName
-              );
 
               return (
                 <div
@@ -265,7 +249,6 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                     overflow: 'hidden',
                   }}
                 >
-                  {/* Table Header Bar */}
                   <div
                     onClick={() => toggleTable(tableName)}
                     className="qa-flex-between-wrap"
@@ -288,13 +271,9 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                           fontSize: '11px',
                           fontFamily: 'var(--qa-font-mono)',
                           color: 'var(--qa-text-muted)',
-                          backgroundColor: 'var(--qa-bg-card)',
-                          padding: '1px 6px',
-                          borderRadius: '4px',
-                          border: '1px solid var(--qa-border)',
                         }}
                       >
-                        {tableData.columns.length} columns
+                        {tableData.columns.length} cols
                       </span>
                     </div>
 
@@ -313,140 +292,104 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
                     </button>
                   </div>
 
-                  {/* Columns List & Relations (when expanded) */}
                   {isExpanded && (
                     <div style={{ padding: '12px 16px', minWidth: 0 }}>
                       <div className="qa-table-wrap">
-                        <table className="qa-table" style={{ minWidth: '540px', marginBottom: relatedFks.length > 0 ? '12px' : 0 }}>
-                        <thead>
-                          <tr>
-                            <th style={{ width: '220px' }}>Column Name</th>
-                            <th style={{ width: '120px' }}>Data Type</th>
-                            <th style={{ width: '160px' }}>Constraint</th>
-                            <th>Sample Data Values</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {tableData.columns.map(col => {
-                            const isPk = col.is_pk;
-                            const fk = foreignKeys.find(
-                              f => f.from_table === tableName && f.from_column === col.name
-                            );
+                        <table className="qa-table" style={{ minWidth: '520px' }}>
+                          <thead>
+                            <tr>
+                              <th style={{ width: '200px' }}>Column</th>
+                              <th style={{ width: '110px' }}>Type</th>
+                              <th style={{ width: '150px' }}>Key</th>
+                              <th>Samples</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {tableData.columns.map(col => {
+                              const isPk = col.is_pk;
+                              const fk = foreignKeys.find(
+                                f => f.from_table === tableName && f.from_column === col.name
+                              );
 
-                            return (
-                              <tr key={col.name}>
-                                <td style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)', fontSize: '12px' }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    {isPk && <span title="Primary Key" style={{ display: 'inline-flex' }}><Key size={13} color="#EAB308" /></span>}
-                                    {fk && <span title="Foreign Key" style={{ display: 'inline-flex' }}><Link2 size={13} color="var(--qa-accent)" /></span>}
-                                    <span>{col.name}</span>
-                                  </div>
-                                </td>
-                                <td>
-                                  <span
-                                    style={{
-                                      fontSize: '11px',
-                                      fontFamily: 'var(--qa-font-mono)',
-                                      color: 'var(--qa-text-muted)',
-                                    }}
-                                  >
+                              return (
+                                <tr key={col.name}>
+                                  <td style={{ fontWeight: 600, fontFamily: 'var(--qa-font-mono)', fontSize: '12px' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                      {isPk && <Key size={12} color="#EAB308" />}
+                                      {fk && <Link2 size={12} color="var(--qa-accent)" />}
+                                      <span>{col.name}</span>
+                                    </div>
+                                  </td>
+                                  <td style={{ fontSize: '11px', fontFamily: 'var(--qa-font-mono)', color: 'var(--qa-text-muted)' }}>
                                     {col.type || 'TEXT'}
-                                  </span>
-                                </td>
-                                <td>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    {isPk && (
-                                      <span
-                                        style={{
-                                          fontSize: '10px',
-                                          fontWeight: 700,
-                                          padding: '1px 6px',
-                                          borderRadius: '3px',
-                                          backgroundColor: 'rgba(234, 179, 8, 0.15)',
-                                          color: '#EAB308',
-                                          border: '1px solid rgba(234, 179, 8, 0.3)',
-                                        }}
-                                      >
-                                        PRIMARY KEY
-                                      </span>
-                                    )}
-                                    {fk && (
-                                      <span
-                                        style={{
-                                          fontSize: '10px',
-                                          fontFamily: 'var(--qa-font-mono)',
-                                          padding: '1px 6px',
-                                          borderRadius: '3px',
-                                          backgroundColor: 'var(--qa-accent-subtle)',
-                                          color: 'var(--qa-accent)',
-                                          border: '1px solid rgba(129, 150, 255, 0.25)',
-                                        }}
-                                      >
-                                        &rarr; {fk.to_table}.{fk.to_column}
-                                      </span>
-                                    )}
-                                    {!isPk && !fk && (
-                                      <span style={{ color: 'var(--qa-text-muted)', fontSize: '11px' }}>-</span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td>
-                                  {col.samples && col.samples.length > 0 ? (
-                                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                                      {col.samples.slice(0, 3).map((s, idx) => (
+                                  </td>
+                                  <td>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                                      {isPk && (
                                         <span
-                                          key={idx}
                                           style={{
-                                            fontSize: '11px',
-                                            fontFamily: 'var(--qa-font-mono)',
-                                            color: 'var(--qa-text-secondary)',
-                                            backgroundColor: 'var(--qa-bg-primary)',
+                                            fontSize: '10px',
+                                            fontWeight: 700,
                                             padding: '1px 6px',
                                             borderRadius: '3px',
-                                            border: '1px solid var(--qa-border)',
+                                            backgroundColor: 'rgba(234, 179, 8, 0.15)',
+                                            color: '#EAB308',
+                                            border: '1px solid rgba(234, 179, 8, 0.3)',
                                           }}
                                         >
-                                          {s}
+                                          PK
                                         </span>
-                                      ))}
+                                      )}
+                                      {fk && (
+                                        <span
+                                          style={{
+                                            fontSize: '10px',
+                                            fontFamily: 'var(--qa-font-mono)',
+                                            padding: '1px 6px',
+                                            borderRadius: '3px',
+                                            backgroundColor: 'var(--qa-accent-subtle)',
+                                            color: 'var(--qa-accent)',
+                                            border: '1px solid rgba(129, 150, 255, 0.25)',
+                                          }}
+                                        >
+                                          &rarr; {fk.to_table}.{fk.to_column}
+                                        </span>
+                                      )}
+                                      {!isPk && !fk && (
+                                        <span style={{ color: 'var(--qa-text-muted)', fontSize: '11px' }}>-</span>
+                                      )}
                                     </div>
-                                  ) : (
-                                    <span style={{ color: 'var(--qa-text-muted)', fontSize: '11px' }}>No samples</span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
+                                  </td>
+                                  <td>
+                                    {col.samples && col.samples.length > 0 ? (
+                                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                                        {col.samples.slice(0, 3).map((s, idx) => (
+                                          <span
+                                            key={idx}
+                                            style={{
+                                              fontSize: '11px',
+                                              fontFamily: 'var(--qa-font-mono)',
+                                              color: 'var(--qa-text-secondary)',
+                                              backgroundColor: 'var(--qa-bg-primary)',
+                                              padding: '1px 6px',
+                                              borderRadius: '3px',
+                                              border: '1px solid var(--qa-border)',
+                                            }}
+                                          >
+                                            {s}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <span style={{ color: 'var(--qa-text-muted)', fontSize: '11px' }}>-</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
                         </table>
                       </div>
-
-                      {/* Foreign Keys Notice */}
-                      {relatedFks.length > 0 && (
-                        <div
-                          style={{
-                            padding: '8px 12px',
-                            borderRadius: 'var(--qa-radius-sm)',
-                            backgroundColor: 'var(--qa-bg-elevated)',
-                            border: '1px solid var(--qa-border)',
-                            fontSize: '11.5px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: '8px',
-                          }}
-                        >
-                          <Link2 size={13} color="var(--qa-accent)" />
-                          <span style={{ fontWeight: 600 }}>Relationships:</span>
-                          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                            {relatedFks.map((fk, idx) => (
-                              <span key={idx} style={{ fontFamily: 'var(--qa-font-mono)', color: 'var(--qa-text-secondary)' }}>
-                                {fk.from_table}.{fk.from_column} &rarr; {fk.to_table}.{fk.to_column}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
@@ -456,21 +399,21 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
         </div>
       )}
 
-      {/* ER Diagram View */}
-      {activeTab === 'diagram' && (
-        <div className="qa-section-card" style={{ padding: '1rem' }}>
-          <SchemaDiagram metadata={metadata} databaseId={selectedDatabase} />
-        </div>
-      )}
-
       {/* Raw Prompt M-Schema View */}
       {activeTab === 'prompt' && (
         <div className="qa-section-card" style={{ padding: '1.25rem' }}>
-          <div style={{ marginBottom: '10px' }}>
-            <h3 style={{ fontSize: '14px', fontWeight: 700 }}>Prompt M-Schema Context</h3>
-            <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
-              This is the exact token format injected into the LLM system prompt for the "{selectedDatabase}" database.
-            </p>
+          <div className="qa-flex-between-wrap" style={{ marginBottom: '10px' }}>
+            <h3 style={{ fontSize: '14px', fontWeight: 700 }}>Prompt M-Schema ({selectedDatabase})</h3>
+            <button
+              type="button"
+              onClick={handleCopyPrompt}
+              disabled={!schemaPromptText}
+              className="qa-btn-ghost qa-touch-target"
+              style={{ fontSize: '12px', padding: '4px 10px' }}
+            >
+              {copiedPrompt ? <Check size={13} color="var(--qa-success)" /> : <Copy size={13} />}
+              <span>{copiedPrompt ? 'Copied' : 'Copy'}</span>
+            </button>
           </div>
 
           <pre
@@ -486,11 +429,11 @@ export const SchemaExplorerPage: React.FC<SchemaExplorerPageProps> = ({
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
               lineHeight: 1.5,
-              maxHeight: '600px',
+              maxHeight: '560px',
               overflowY: 'auto',
             }}
           >
-            {schemaPromptText || 'Loading schema prompt context...'}
+            {schemaPromptText || 'Connect to backend in Settings to load M-Schema prompt text.'}
           </pre>
         </div>
       )}

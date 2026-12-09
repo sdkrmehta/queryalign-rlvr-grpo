@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun, ShieldCheck, Activity, Terminal, Menu } from 'lucide-react';
+import { Moon, Sun, Activity, Menu } from 'lucide-react';
 import { ActivePage } from '../../types';
 
 interface HeaderProps {
@@ -12,6 +12,14 @@ interface HeaderProps {
   onOpenMobileMenu?: () => void;
 }
 
+const PAGE_TITLES: Record<ActivePage, string> = {
+  workspace: 'Workspace',
+  'schema-explorer': 'Schema',
+  history: 'History',
+  benchmarks: 'Benchmarks',
+  settings: 'Settings',
+};
+
 export const Header: React.FC<HeaderProps> = ({
   activePage,
   theme,
@@ -23,7 +31,6 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header className="qa-header">
-      {/* Left: Mobile Menu Trigger + Active Section & Context */}
       <div className="qa-header-left">
         {onOpenMobileMenu && (
           <button
@@ -39,44 +46,24 @@ export const Header: React.FC<HeaderProps> = ({
 
         <div className="qa-header-breadcrumb">
           <span className="qa-header-title">
-            {activePage.replace('-', ' ')}
+            {PAGE_TITLES[activePage]}
           </span>
           <span className="qa-header-separator" style={{ color: 'var(--qa-text-muted)' }}>/</span>
-          <span className="qa-header-db-pill" title={`${selectedDatabase}.sqlite`}>
+          <span className="qa-header-db-pill" title={`${selectedDatabase}.sqlite (read-only sandbox)`}>
             {selectedDatabase}.sqlite
           </span>
         </div>
       </div>
 
-      {/* Right: Telemetry & Actions */}
       <div className="qa-header-right">
-        {/* Sandbox Security Badge */}
-        <div
-          className="qa-header-sandbox-badge"
-          style={{
-            gap: '6px',
-            fontSize: '11px',
-            fontWeight: 600,
-            color: 'var(--qa-text-secondary)',
-            backgroundColor: 'var(--qa-bg-elevated)',
-            border: '1px solid var(--qa-border)',
-            padding: '4px 10px',
-            borderRadius: 'var(--qa-radius-sm)',
-          }}
-        >
-          <ShieldCheck size={14} color="var(--qa-success)" />
-          <span>RO Sandbox Enforced</span>
-        </div>
-
-        {/* Backend Online/Offline Status Indicator */}
         <button
           type="button"
           onClick={onOpenSettings}
           className="qa-header-api-btn"
           title={
             isBackendOnline
-              ? 'FastAPI serving backend is connected and healthy. Click to open connection settings.'
-              : 'Backend unreachable. Start your local server/tunnel or configure Backend URL in Settings.'
+              ? 'FastAPI serving backend connected. Click to manage settings.'
+              : 'Backend unreachable. Click to configure Backend URL in Settings.'
           }
           style={{
             border: `1px solid ${isBackendOnline ? 'var(--qa-success-border)' : 'var(--qa-warning-border)'}`,
@@ -89,21 +76,6 @@ export const Header: React.FC<HeaderProps> = ({
           <span>{isBackendOnline ? 'API Connected' : 'API Offline'}</span>
         </button>
 
-        {/* Dialect Info */}
-        <div
-          className="qa-header-dialect"
-          style={{
-            gap: '4px',
-            fontSize: '11px',
-            color: 'var(--qa-text-muted)',
-            fontFamily: 'var(--qa-font-mono)',
-          }}
-        >
-          <Terminal size={12} />
-          <span>SQLite 3.x</span>
-        </div>
-
-        {/* Theme Switcher Toggle */}
         <button
           type="button"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}

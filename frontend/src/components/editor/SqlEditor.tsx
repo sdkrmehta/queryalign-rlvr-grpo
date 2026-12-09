@@ -98,20 +98,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', minWidth: 0 }}>
           <Terminal size={14} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
           <span style={{ fontWeight: 600, color: 'var(--qa-text-primary)' }}>
-            SQL Editor
-          </span>
-          <span
-            style={{
-              fontSize: '10px',
-              color: 'var(--qa-text-muted)',
-              fontFamily: 'var(--qa-font-mono)',
-              backgroundColor: 'var(--qa-bg-card)',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              border: '1px solid var(--qa-border)',
-            }}
-          >
-            SQLite 3.x Dialect
+            Generated SQL
           </span>
           {statusBadge}
         </div>
@@ -164,8 +151,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
       </div>
 
       {/* Editor Content with Line Numbers & Input */}
-      <div style={{ display: 'flex', minHeight: '140px', position: 'relative' }}>
-        {/* Line Numbers Column */}
+      <div style={{ display: 'flex', minHeight: '108px', position: 'relative' }}>
         <div
           style={{
             userSelect: 'none',
@@ -177,7 +163,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             padding: '12px 10px',
             textAlign: 'right',
             borderRight: '1px solid var(--qa-border)',
-            minWidth: '42px',
+            minWidth: '40px',
           }}
         >
           {lines.map((_, i) => (
@@ -185,7 +171,6 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
           ))}
         </div>
 
-        {/* Text Area Input */}
         <textarea
           ref={textareaRef}
           value={internalValue}
@@ -211,25 +196,6 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             wordBreak: 'break-word',
           }}
         />
-      </div>
-
-      {/* Editor Footer Status */}
-      <div
-        className="qa-flex-between-wrap"
-        style={{
-          gap: '8px',
-          padding: '6px 14px',
-          backgroundColor: 'var(--qa-bg-elevated)',
-          borderTop: '1px solid var(--qa-border-subtle)',
-          fontSize: '11px',
-          color: 'var(--qa-text-muted)',
-          fontFamily: 'var(--qa-font-mono)',
-        }}
-      >
-        <span>
-          {lines.length} {lines.length === 1 ? 'line' : 'lines'}, {internalValue.length} chars
-        </span>
-        <span>{readOnly ? 'Locked (Model Output)' : 'Editable'}</span>
       </div>
     </div>
   );

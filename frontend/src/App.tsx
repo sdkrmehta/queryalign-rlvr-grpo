@@ -10,8 +10,7 @@ import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { HistoryPage } from './pages/HistoryPage';
-import { EvaluationPage } from './pages/EvaluationPage';
-import { ModelInfoPage } from './pages/ModelInfoPage';
+import { BenchmarksPage } from './pages/BenchmarksPage';
 import { SchemaExplorerPage } from './pages/SchemaExplorerPage';
 import { SettingsPage } from './pages/SettingsPage';
 import {
@@ -264,6 +263,10 @@ export const App: React.FC = () => {
               editedSql={editedSql}
               setEditedSql={setEditedSql}
               error={error}
+              onOpenSchemaExplorer={() => {
+                setActivePage('schema-explorer');
+                setMobileMenuOpen(false);
+              }}
             />
           )}
 
@@ -274,9 +277,7 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activePage === 'evaluation' && <EvaluationPage />}
-
-          {activePage === 'model-info' && <ModelInfoPage />}
+          {activePage === 'benchmarks' && <BenchmarksPage />}
 
           {activePage === 'schema-explorer' && (
             <SchemaExplorerPage

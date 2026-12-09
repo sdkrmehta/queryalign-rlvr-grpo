@@ -34,7 +34,6 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDb, setSelectedDb] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
-  const [selectedMode, setSelectedMode] = useState<string>('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -51,7 +50,6 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       if (onlyFavorites && !item.isFavorite) return false;
       if (selectedDb !== 'all' && item.databaseId !== selectedDb) return false;
       if (selectedStatus !== 'all' && item.status !== selectedStatus) return false;
-      if (selectedMode !== 'all' && item.mode !== selectedMode) return false;
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
         const matchesQ = item.question.toLowerCase().includes(q);
@@ -60,7 +58,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       }
       return true;
     });
-  }, [historyItems, onlyFavorites, selectedDb, selectedStatus, selectedMode, searchTerm]);
+  }, [historyItems, onlyFavorites, selectedDb, selectedStatus, searchTerm]);
 
   const handleToggleFavorite = (id: string) => {
     const updated = toggleFavoriteHistoryItem(id);
@@ -121,17 +119,16 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',
+          padding: '1.1rem 1.25rem',
         }}
       >
         <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
-          <div style={{ minWidth: 0, flex: '1 1 240px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <History size={20} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
-              <h2 style={{ fontSize: '18px', fontWeight: 800 }}>Query History & Telemetry Log</h2>
-            </div>
-            <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
-              Review, re-run, or export previously executed natural language queries and generated SQL statements.
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+            <History size={20} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
+            <h1 style={{ fontSize: '18px', fontWeight: 800 }}>Query History</h1>
+            <span style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
+              ({historyItems.length})
+            </span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
@@ -159,8 +156,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         </div>
 
         {/* Filter Toolbar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', paddingTop: '4px' }}>
-          {/* Search Input */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 0 }}>
             <Search
               size={14}
@@ -176,12 +172,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             />
           </div>
 
-          {/* Database Filter */}
           <select
             value={selectedDb}
             onChange={e => setSelectedDb(e.target.value)}
             className="qa-select"
-            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '200px', height: '34px', fontSize: '12px' }}
+            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '180px', height: '34px', fontSize: '12px' }}
           >
             <option value="all">All Databases</option>
             {uniqueDatabases.map(db => (
@@ -191,12 +186,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             ))}
           </select>
 
-          {/* Status Filter */}
           <select
             value={selectedStatus}
             onChange={e => setSelectedStatus(e.target.value)}
             className="qa-select"
-            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '180px', height: '34px', fontSize: '12px' }}
+            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '170px', height: '34px', fontSize: '12px' }}
           >
             <option value="all">All Statuses</option>
             <option value="success">Success</option>
@@ -205,19 +199,6 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             <option value="error">Error</option>
           </select>
 
-          {/* Mode Filter */}
-          <select
-            value={selectedMode}
-            onChange={e => setSelectedMode(e.target.value)}
-            className="qa-select"
-            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '180px', height: '34px', fontSize: '12px' }}
-          >
-            <option value="all">All Modes</option>
-            <option value="greedy">Greedy (Pass@1)</option>
-            <option value="majority8">Majority@8</option>
-          </select>
-
-          {/* Favorites Filter */}
           <button
             type="button"
             onClick={() => setOnlyFavorites(!onlyFavorites)}

@@ -19,7 +19,7 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
   if (!metadata || !metadata.tables) {
     return (
       <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--qa-text-muted)', fontSize: '13px' }}>
-        No schema metadata available for "{databaseId}".
+        Connect to backend in Settings to load schema for &ldquo;{databaseId}&rdquo;.
       </div>
     );
   }

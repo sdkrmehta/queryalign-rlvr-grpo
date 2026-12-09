@@ -146,7 +146,6 @@ export interface QueryHistoryItem {
 export type ActivePage =
   | 'workspace'
   | 'history'
-  | 'evaluation'
-  | 'model-info'
   | 'schema-explorer'
+  | 'benchmarks'
   | 'settings';

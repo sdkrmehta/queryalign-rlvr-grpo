@@ -4,7 +4,6 @@ const STORAGE_KEYS = {
   HISTORY: 'queryalign_query_history_v1',
   THEME: 'queryalign_theme_preference',
   DEFAULT_MODE: 'queryalign_default_mode',
-  AUTO_EXECUTE: 'queryalign_auto_execute',
   API_BASE_URL: 'queryalign_api_base_url',
   API_AUTH_TOKEN: 'queryalign_api_auth_token',
 };

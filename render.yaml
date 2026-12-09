@@ -1,7 +1,15 @@
 # Render Infrastructure Blueprint for QueryAlign (RLVR + GRPO)
 # Deploys the unified FastAPI API + React SPA Workbench using the multi-stage Dockerfile.
 #
-# Memory & Plan Guidance:
+# Free Frontend-Only Split Hosting Note:
+# - To host ONLY the React frontend on Render's Free Static Site tier while running the
+#   FastAPI backend + LLM locally on your laptop via an HTTPS tunnel (e.g., Cloudflare Tunnel),
+#   create a Static Site in the Render Dashboard (or see render-frontend-static.yaml) with:
+#     Root Directory: frontend
+#     Build Command:  npm ci --include=dev && npm run build
+#     Publish Dir:    dist
+#
+# Memory & Plan Guidance (Unified Docker Deployment):
 # - Live Qwen/Qwen2.5-Coder-1.5B-Instruct CPU inference in bfloat16 requires ~4.0-4.5 GB RAM.
 #   Use `pro_plus` (4c-8g, 8 GB RAM) for reliable inference without OOM crashes.
 # - `starter` (512 MB) or `standard` (2 GB) can run the React UI, Schema Explorer, and

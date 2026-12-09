@@ -5,7 +5,78 @@ const STORAGE_KEYS = {
   THEME: 'queryalign_theme_preference',
   DEFAULT_MODE: 'queryalign_default_mode',
   AUTO_EXECUTE: 'queryalign_auto_execute',
+  API_BASE_URL: 'queryalign_api_base_url',
+  API_AUTH_TOKEN: 'queryalign_api_auth_token',
 };
+
+export function normalizeApiBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('Backend URL must be a valid http:// or https:// URL.');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Backend URL must use http:// or https://.');
+  }
+  return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '');
+}
+
+export function getStoredApiBaseUrl(): string {
+  try {
+    if (typeof window !== 'undefined' && window.location?.search) {
+      const params = new URLSearchParams(window.location.search);
+      const queryApi = params.get('api');
+      if (queryApi !== null) {
+        const normalized = normalizeApiBaseUrl(queryApi);
+        if (normalized) {
+          localStorage.setItem(STORAGE_KEYS.API_BASE_URL, normalized);
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.API_BASE_URL);
+        }
+        params.delete('api');
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash || ''}`;
+        window.history.replaceState({}, '', nextUrl);
+        return normalized;
+      }
+    }
+    const raw = localStorage.getItem(STORAGE_KEYS.API_BASE_URL) || '';
+    return raw ? normalizeApiBaseUrl(raw) : '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredApiBaseUrl(url: string): string {
+  const normalized = normalizeApiBaseUrl(url);
+  if (normalized) {
+    localStorage.setItem(STORAGE_KEYS.API_BASE_URL, normalized);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.API_BASE_URL);
+  }
+  return normalized;
+}
+
+export function getStoredApiToken(): string {
+  try {
+    return (localStorage.getItem(STORAGE_KEYS.API_AUTH_TOKEN) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredApiToken(token: string): string {
+  const clean = token.trim();
+  if (clean) {
+    localStorage.setItem(STORAGE_KEYS.API_AUTH_TOKEN, clean);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.API_AUTH_TOKEN);
+  }
+  return clean;
+}
 
 export function getStoredHistory(): QueryHistoryItem[] {
   try {

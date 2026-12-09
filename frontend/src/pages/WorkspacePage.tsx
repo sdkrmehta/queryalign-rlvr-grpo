@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Sparkles, Code2, Network, FileText, AlertCircle } from 'lucide-react';
-import { DatabaseMetadata, InferenceMode, TextToSQLResponse } from '../types';
+import { DatabaseMetadata, InferenceMode, ModelChoice, TextToSQLResponse } from '../types';
 import { QueryComposer } from '../components/query/QueryComposer';
 import { ResultsWorkspace } from '../components/results/ResultsWorkspace';
 import { SchemaTree } from '../components/schema/SchemaTree';
@@ -15,6 +15,8 @@ interface WorkspacePageProps {
   databases: string[];
   mode: InferenceMode;
   setMode: (m: InferenceMode) => void;
+  modelChoice: ModelChoice;
+  setModelChoice: (c: ModelChoice) => void;
   onGenerate: () => void;
   isLoading: boolean;
   onClear: () => void;
@@ -34,6 +36,8 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
   databases,
   mode,
   setMode,
+  modelChoice,
+  setModelChoice,
   onGenerate,
   isLoading,
   onClear,
@@ -155,6 +159,8 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
             databases={databases}
             mode={mode}
             setMode={setMode}
+            modelChoice={modelChoice}
+            setModelChoice={setModelChoice}
             onGenerate={onGenerate}
             isLoading={isLoading}
             onClear={onClear}

@@ -1,0 +1,22 @@
+# Reference Render Static Site Blueprint for Free Frontend-Only Deployment
+# (Pair with your local laptop backend exposed via an HTTPS tunnel such as Cloudflare Tunnel.)
+# Note: Render auto-detects `render.yaml` for Blueprints; for a free Static Site without
+# deploying the paid Docker service in `render.yaml`, create a "Static Site" directly in the
+# Render Dashboard using the settings below (Root Directory: frontend).
+
+services:
+  - type: web
+    name: queryalign-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dist
+    autoDeploy: true
+    envVars:
+      # Optional build-time default (can also be set/overridden at runtime in the UI Settings page):
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -10,14 +10,27 @@ import {
   Check,
   RefreshCw,
   AlertCircle,
+  Link2,
+  KeyRound,
+  RotateCcw,
 } from 'lucide-react';
 import { InferenceMode } from '../types';
 import {
   clearHistory,
+  getStoredApiBaseUrl,
+  getStoredApiToken,
+  setStoredApiBaseUrl,
+  setStoredApiToken,
   setStoredMode,
   setStoredTheme,
 } from '../services/storage';
-import { checkBackendHealth, API_BASE } from '../services/api';
+import {
+  checkBackendHealth,
+  checkBackendReady,
+  fetchDatabases,
+  getApiBase,
+  getBuildTimeApiBase,
+} from '../services/api';
 
 interface SettingsPageProps {
   theme: 'dark' | 'light';
@@ -25,6 +38,7 @@ interface SettingsPageProps {
   defaultMode: InferenceMode;
   setDefaultMode: (m: InferenceMode) => void;
   onRefreshHistoryBadge: () => void;
+  onApiConfigChange?: () => void;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -33,9 +47,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   defaultMode,
   setDefaultMode,
   onRefreshHistoryBadge,
+  onApiConfigChange,
 }) => {
+  const [apiUrlInput, setApiUrlInput] = useState<string>(() => getStoredApiBaseUrl());
+  const [apiTokenInput, setApiTokenInput] = useState<string>(() => getStoredApiToken());
+  const [configError, setConfigError] = useState<string | null>(null);
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
-  const [healthStatus, setHealthStatus] = useState<{ status: string; service: string } | null>(null);
+  const [healthStatus, setHealthStatus] = useState<{
+    status: string;
+    service: string;
+    modelReady?: boolean;
+    dbCount?: number;
+    authOk?: boolean;
+  } | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -56,18 +80,66 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     setTimeout(() => setSavedNotice(false), 2000);
   };
 
-  const handleHealthCheck = async () => {
+  const runConnectionProbe = async () => {
     setIsCheckingHealth(true);
     setHealthStatus(null);
     setHealthError(null);
     try {
-      const res = await checkBackendHealth();
-      setHealthStatus(res);
+      const health = await checkBackendHealth();
+      let modelReady: boolean | undefined;
+      let dbCount: number | undefined;
+      try {
+        const ready = await checkBackendReady();
+        modelReady = ready.model_ready;
+        dbCount = ready.databases_count;
+      } catch {
+        // Readiness probe is informational if older backend is targeted.
+      }
+      await fetchDatabases();
+      setHealthStatus({
+        ...health,
+        modelReady,
+        dbCount,
+        authOk: true,
+      });
     } catch (err: unknown) {
       setHealthError(err instanceof Error ? err.message : 'Backend unreachable.');
     } finally {
       setIsCheckingHealth(false);
     }
+  };
+
+  const handleSaveApiConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setConfigError(null);
+    try {
+      const normalizedUrl = setStoredApiBaseUrl(apiUrlInput);
+      const savedToken = setStoredApiToken(apiTokenInput);
+      setApiUrlInput(normalizedUrl);
+      setApiTokenInput(savedToken);
+      showNotice();
+      onApiConfigChange?.();
+      await runConnectionProbe();
+    } catch (err: unknown) {
+      setConfigError(err instanceof Error ? err.message : 'Invalid backend configuration.');
+    }
+  };
+
+  const handleResetApiUrl = async () => {
+    setConfigError(null);
+    setStoredApiBaseUrl('');
+    setApiUrlInput('');
+    showNotice();
+    onApiConfigChange?.();
+    await runConnectionProbe();
+  };
+
+  const handleClearApiToken = async () => {
+    setStoredApiToken('');
+    setApiTokenInput('');
+    showNotice();
+    onApiConfigChange?.();
+    await runConnectionProbe();
   };
 
   const handleClearHistory = () => {
@@ -77,6 +149,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       alert('Query history cleared.');
     }
   };
+
+  const activeApiTarget = getApiBase() || 'Same-Origin (/health, /databases, /generate)';
+  const buildDefaultTarget = getBuildTimeApiBase() || 'Same-Origin';
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -109,7 +184,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div>
               <h1 style={{ fontSize: '18px', fontWeight: 800 }}>System Settings & Preferences</h1>
               <p style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
-                Configure frontend behavior, default inference algorithms, and verify backend connection health.
+                Configure remote/local backend endpoint, API authentication token, default inference mode, and theme.
               </p>
             </div>
           </div>
@@ -138,6 +213,160 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       {/* Preferences Sections */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        {/* Backend Endpoint, Auth Token & Health Check */}
+        <div
+          style={{
+            backgroundColor: 'var(--qa-bg-card)',
+            border: '1px solid var(--qa-border)',
+            borderRadius: 'var(--qa-radius-md)',
+            padding: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+            <div>
+              <h2 style={{ fontSize: '15px', fontWeight: 700 }}>Backend Serving Connection</h2>
+              <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
+                Active API target: <code>{activeApiTarget}</code> (Build default: <code>{buildDefaultTarget}</code>)
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={runConnectionProbe}
+              disabled={isCheckingHealth}
+              className="qa-btn-ghost"
+              style={{ gap: '6px', border: '1px solid var(--qa-border)' }}
+            >
+              <RefreshCw size={14} className={isCheckingHealth ? 'qa-spin' : ''} />
+              <span>Test Connection</span>
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveApiConfig} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
+                <Link2 size={13} color="var(--qa-accent)" />
+                <span>Runtime Backend URL Override (HTTPS Tunnel / Local API)</span>
+              </label>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <input
+                  type="url"
+                  value={apiUrlInput}
+                  onChange={e => setApiUrlInput(e.target.value)}
+                  placeholder="https://your-tunnel.trycloudflare.com (leave blank for build default)"
+                  className="qa-input"
+                  style={{ flex: '1 1 320px', padding: '8px 12px', fontSize: '12px', fontFamily: 'var(--qa-font-mono)' }}
+                />
+                <button type="button" onClick={handleResetApiUrl} className="qa-btn-ghost" style={{ border: '1px solid var(--qa-border)', fontSize: '12px' }}>
+                  <RotateCcw size={13} />
+                  <span>Reset URL</span>
+                </button>
+              </div>
+              <div style={{ fontSize: '11px', color: 'var(--qa-text-muted)', marginTop: '4px' }}>
+                Stored only in this browser&apos;s localStorage. Tip: you can also open the app with <code>?api=https://...</code> to prefill it.
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
+                <KeyRound size={13} color="var(--qa-accent)" />
+                <span>API Auth Token (Optional — matches backend API_AUTH_TOKEN)</span>
+              </label>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <input
+                  type="password"
+                  value={apiTokenInput}
+                  onChange={e => setApiTokenInput(e.target.value)}
+                  placeholder="Leave blank if API_AUTH_TOKEN is unset on your local server"
+                  className="qa-input"
+                  style={{ flex: '1 1 320px', padding: '8px 12px', fontSize: '12px', fontFamily: 'var(--qa-font-mono)' }}
+                />
+                {apiTokenInput && (
+                  <button type="button" onClick={handleClearApiToken} className="qa-btn-ghost" style={{ border: '1px solid var(--qa-border)', fontSize: '12px' }}>
+                    <span>Clear Token</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <button type="submit" className="qa-btn-primary" style={{ fontSize: '12px', padding: '8px 16px' }}>
+                <Check size={14} />
+                <span>Save &amp; Test Connection</span>
+              </button>
+            </div>
+
+            {configError && (
+              <div
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 'var(--qa-radius-sm)',
+                  backgroundColor: 'var(--qa-danger-bg)',
+                  border: '1px solid var(--qa-danger-border)',
+                  color: 'var(--qa-danger)',
+                  fontSize: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <AlertCircle size={14} />
+                <span>{configError}</span>
+              </div>
+            )}
+
+            {healthStatus && (
+              <div
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 'var(--qa-radius-sm)',
+                  backgroundColor: 'var(--qa-success-bg)',
+                  border: '1px solid var(--qa-success-border)',
+                  color: 'var(--qa-success)',
+                  fontSize: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <Activity size={14} />
+                <span>
+                  Backend Online: Status = <strong>{healthStatus.status}</strong>, Service = <strong>{healthStatus.service}</strong>
+                  {typeof healthStatus.modelReady === 'boolean' && (
+                    <>
+                      , Model = <strong>{healthStatus.modelReady ? 'Loaded' : 'Lazy-load on first query'}</strong>
+                    </>
+                  )}
+                  {typeof healthStatus.dbCount === 'number' && (
+                    <>
+                      , DBs = <strong>{healthStatus.dbCount}</strong>
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
+
+            {healthError && (
+              <div
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 'var(--qa-radius-sm)',
+                  backgroundColor: 'var(--qa-danger-bg)',
+                  border: '1px solid var(--qa-danger-border)',
+                  color: 'var(--qa-danger)',
+                  fontSize: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <AlertCircle size={14} />
+                <span>{healthError}</span>
+              </div>
+            )}
+          </form>
+        </div>
+
         {/* Appearance Section */}
         <div
           style={{
@@ -232,78 +461,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         </div>
 
-        {/* Backend Endpoint & Health Check */}
-        <div
-          style={{
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
-            padding: '1.5rem',
-          }}
-        >
-          <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>Backend Serving Connection</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>FastAPI Serving Endpoint</div>
-                <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
-                  Active API target: <code>{API_BASE || 'Same-Origin (/health, /databases, /generate)'}</code>.
-                </div>
-              </div>
-
-              <button
-                onClick={handleHealthCheck}
-                disabled={isCheckingHealth}
-                className="qa-btn-ghost"
-                style={{ gap: '6px' }}
-              >
-                <RefreshCw size={14} className={isCheckingHealth ? 'qa-spin' : ''} />
-                <span>Ping Health Endpoint</span>
-              </button>
-            </div>
-
-            {healthStatus && (
-              <div
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: 'var(--qa-radius-sm)',
-                  backgroundColor: 'var(--qa-success-bg)',
-                  border: '1px solid var(--qa-success-border)',
-                  color: 'var(--qa-success)',
-                  fontSize: '12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <Activity size={14} />
-                <span>
-                  Backend Online: Status = <strong>{healthStatus.status}</strong>, Service = <strong>{healthStatus.service}</strong>
-                </span>
-              </div>
-            )}
-
-            {healthError && (
-              <div
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: 'var(--qa-radius-sm)',
-                  backgroundColor: 'var(--qa-danger-bg)',
-                  border: '1px solid var(--qa-danger-border)',
-                  color: 'var(--qa-danger)',
-                  fontSize: '12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <AlertCircle size={14} />
-                <span>{healthError}</span>
-              </div>
-            )}
-          </div>
-        </div>
-
         {/* Data & History Storage */}
         <div
           style={{
@@ -318,7 +475,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div>
               <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>Purge Saved History</div>
               <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
-                Delete all cached queries, SQL responses, and telemetry from your browser's local storage.
+                Delete all cached queries, SQL responses, and telemetry from your browser&apos;s local storage.
               </div>
             </div>
 

@@ -71,3 +71,19 @@ class TextToSQLResponse(BaseModel):
     executed_candidate_count: Optional[int] = None
     adapter_sha256: Optional[str] = None
     latency_ms: Dict[str, float] = Field(default_factory=dict)
+
+
+class GenerationJobCreateResponse(BaseModel):
+    job_id: str
+    status: str
+    created_at: float
+
+
+class GenerationJobStatusResponse(BaseModel):
+    job_id: str
+    status: str
+    created_at: float
+    completed_at: Optional[float] = None
+    result: Optional[TextToSQLResponse] = None
+    error: Optional[str] = None
+    status_code: Optional[int] = None

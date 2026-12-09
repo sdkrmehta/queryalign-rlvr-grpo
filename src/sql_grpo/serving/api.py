@@ -1,6 +1,7 @@
 """FastAPI Service: Guarded local inference endpoint with defense-in-depth safety checks."""
 
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 import hmac
 import logging
 import os
@@ -24,6 +25,8 @@ from sql_grpo.serving.inference import ModelUnavailableError, load_local_env
 from sql_grpo.serving.schemas import (
     ConsensusStatus,
     ExecutionStatus,
+    GenerationJobCreateResponse,
+    GenerationJobStatusResponse,
     TextToSQLRequest,
     TextToSQLResponse,
     ValidationStatus,
@@ -120,29 +123,20 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-_cors_origins_raw = (os.getenv("CORS_ORIGINS") or "").strip()
-if _cors_origins_raw:
-    _cors_origins: List[str] = [o.strip() for o in _cors_origins_raw.split(",") if o.strip()]
-    if _cors_origins:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=_cors_origins,
-            allow_credentials=False,
-            allow_methods=["GET", "POST", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type", "X-API-Key"],
-        )
-
 
 def is_http_request_authorized(
     path: str,
     headers: List[Tuple[bytes, bytes]] | Dict[str, str],
     expected_token: Optional[str] = None,
+    method: str = "GET",
 ) -> bool:
     """Validate optional API_AUTH_TOKEN for protected endpoints while keeping probes open."""
+    if method.upper() == "OPTIONS":
+        return True
     token = _API_AUTH_TOKEN if expected_token is None else expected_token.strip()
     if not token:
         return True
-    if not (path == "/generate" or path.startswith("/databases")):
+    if not (path == "/generate" or path.startswith("/generate/") or path.startswith("/databases")):
         return True
 
     if isinstance(headers, dict):
@@ -170,6 +164,7 @@ class _OptionalAPIAuthASGIMiddleware:
         if scope["type"] == "http" and not is_http_request_authorized(
             path=scope.get("path", ""),
             headers=scope.get("headers") or [],
+            method=scope.get("method", "GET"),
         ):
             resp = JSONResponse(status_code=401, content={"detail": "Unauthorized"})
             await resp(scope, receive, send)
@@ -177,7 +172,24 @@ class _OptionalAPIAuthASGIMiddleware:
         await self.app(scope, receive, send)
 
 
+# Register auth inside CORS so even 401 responses receive CORS headers for cross-origin SPAs.
 app.add_middleware(_OptionalAPIAuthASGIMiddleware)
+
+_cors_origins_raw = (os.getenv("CORS_ORIGINS") or "").strip()
+if _cors_origins_raw:
+    _cors_origins: List[str] = [
+        o.strip().rstrip("/") if o.strip() != "*" else "*"
+        for o in _cors_origins_raw.split(",")
+        if o.strip()
+    ]
+    if _cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=_cors_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "X-API-Key", "ngrok-skip-browser-warning"],
+        )
 
 
 @app.get("/health")
@@ -228,25 +240,46 @@ def _is_oom_error(exc: Exception) -> bool:
     return "out of memory" in msg or "cuda error" in msg or type(exc).__name__ == "OutOfMemoryError"
 
 
-@app.post("/generate", response_model=TextToSQLResponse)
-def generate(req: TextToSQLRequest) -> TextToSQLResponse:
-    req_id = f"req_{uuid.uuid4().hex[:8]}"
-    start_time = time.perf_counter()
+@dataclass
+class _GenerationJob:
+    job_id: str
+    status: str
+    created_at: float
+    completed_at: Optional[float] = None
+    result: Optional[TextToSQLResponse] = None
+    error: Optional[str] = None
+    status_code: Optional[int] = None
 
-    if not registry.is_registered(req.database_id):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Database '{req.database_id}' is not in approved registry.",
-        )
 
-    acquired = _INFERENCE_SEMAPHORE.acquire(timeout=0.05)
-    if not acquired:
-        logger.warning("request_id=%s rejected due to inference queue capacity", req_id)
-        raise HTTPException(
-            status_code=503,
-            detail="Inference queue is currently full; please retry shortly.",
-        )
+_JOBS_LOCK = threading.Lock()
+_GENERATION_JOBS: Dict[str, _GenerationJob] = {}
+_MAX_RETAINED_JOBS = 64
+_JOB_TTL_SECONDS = 3600.0
 
+
+def _prune_jobs_locked(now: Optional[float] = None) -> None:
+    """Evict expired or excess finished jobs while _JOBS_LOCK is held."""
+    ts = time.time() if now is None else now
+    expired_ids = [
+        jid
+        for jid, j in _GENERATION_JOBS.items()
+        if j.completed_at is not None and (ts - j.completed_at) > _JOB_TTL_SECONDS
+    ]
+    for jid in expired_ids:
+        _GENERATION_JOBS.pop(jid, None)
+
+    if len(_GENERATION_JOBS) <= _MAX_RETAINED_JOBS:
+        return
+    finished = sorted(
+        (j for j in _GENERATION_JOBS.values() if j.completed_at is not None),
+        key=lambda item: item.completed_at or item.created_at,
+    )
+    for item in finished[: max(0, len(_GENERATION_JOBS) - _MAX_RETAINED_JOBS)]:
+        _GENERATION_JOBS.pop(item.job_id, None)
+
+
+def _run_generation_locked(req: TextToSQLRequest, req_id: str, start_time: float) -> TextToSQLResponse:
+    """Execute generation, AST validation, and sandbox evaluation while holding _INFERENCE_SEMAPHORE."""
     try:
         mode = "Majority@8 (Self-Consistency)" if req.num_candidates > 1 else "Greedy (Pass@1)"
         result = generator.execute_and_evaluate(
@@ -279,8 +312,6 @@ def generate(req: TextToSQLRequest) -> TextToSQLResponse:
             )
         logger.exception("request_id=%s unexpected generation error: %s", req_id, type(exc).__name__)
         raise HTTPException(status_code=500, detail="Internal generation error.")
-    finally:
-        _INFERENCE_SEMAPHORE.release()
 
     total_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
     latencies: Dict[str, float] = {
@@ -454,6 +485,134 @@ def generate(req: TextToSQLRequest) -> TextToSQLResponse:
         total_ms,
     )
     return resp
+
+
+def _execute_generation_job(job_id: str, req: TextToSQLRequest, start_time: float) -> None:
+    """Background worker completing an async generation job and releasing _INFERENCE_SEMAPHORE."""
+    try:
+        resp = _run_generation_locked(req=req, req_id=job_id, start_time=start_time)
+        with _JOBS_LOCK:
+            job = _GENERATION_JOBS.get(job_id)
+            if job is not None:
+                job.status = "completed"
+                job.completed_at = time.time()
+                job.result = resp
+            _prune_jobs_locked()
+    except HTTPException as exc:
+        with _JOBS_LOCK:
+            job = _GENERATION_JOBS.get(job_id)
+            if job is not None:
+                job.status = "failed"
+                job.completed_at = time.time()
+                job.error = str(exc.detail)
+                job.status_code = exc.status_code
+            _prune_jobs_locked()
+    except Exception as exc:
+        logger.exception("job_id=%s unexpected generation error: %s", job_id, type(exc).__name__)
+        with _JOBS_LOCK:
+            job = _GENERATION_JOBS.get(job_id)
+            if job is not None:
+                job.status = "failed"
+                job.completed_at = time.time()
+                job.error = "Internal generation error."
+                job.status_code = 500
+            _prune_jobs_locked()
+    finally:
+        _INFERENCE_SEMAPHORE.release()
+
+
+@app.post("/generate", response_model=TextToSQLResponse)
+def generate(req: TextToSQLRequest) -> TextToSQLResponse:
+    req_id = f"req_{uuid.uuid4().hex[:8]}"
+    start_time = time.perf_counter()
+
+    if not registry.is_registered(req.database_id):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Database '{req.database_id}' is not in approved registry.",
+        )
+
+    acquired = _INFERENCE_SEMAPHORE.acquire(timeout=0.05)
+    if not acquired:
+        logger.warning("request_id=%s rejected due to inference queue capacity", req_id)
+        raise HTTPException(
+            status_code=503,
+            detail="Inference queue is currently full; please retry shortly.",
+        )
+
+    try:
+        return _run_generation_locked(req=req, req_id=req_id, start_time=start_time)
+    finally:
+        _INFERENCE_SEMAPHORE.release()
+
+
+@app.post("/generate/jobs", status_code=202, response_model=GenerationJobCreateResponse)
+def create_generation_job(req: TextToSQLRequest) -> GenerationJobCreateResponse:
+    """Start an asynchronous Text-to-SQL generation job to avoid reverse-proxy HTTP timeouts."""
+    if not registry.is_registered(req.database_id):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Database '{req.database_id}' is not in approved registry.",
+        )
+
+    acquired = _INFERENCE_SEMAPHORE.acquire(timeout=0.05)
+    if not acquired:
+        logger.warning("async job rejected due to inference queue capacity")
+        raise HTTPException(
+            status_code=503,
+            detail="Inference queue is currently full; please retry shortly.",
+        )
+
+    job_id = f"job_{uuid.uuid4().hex[:12]}"
+    created_at = time.time()
+    start_time = time.perf_counter()
+    transferred = False
+    try:
+        with _JOBS_LOCK:
+            _prune_jobs_locked(created_at)
+            _GENERATION_JOBS[job_id] = _GenerationJob(
+                job_id=job_id,
+                status="running",
+                created_at=created_at,
+            )
+
+        worker = threading.Thread(
+            target=_execute_generation_job,
+            args=(job_id, req, start_time),
+            name=f"gen-{job_id}",
+            daemon=True,
+        )
+        worker.start()
+        transferred = True
+        return GenerationJobCreateResponse(
+            job_id=job_id,
+            status="running",
+            created_at=created_at,
+        )
+    finally:
+        if not transferred:
+            with _JOBS_LOCK:
+                _GENERATION_JOBS.pop(job_id, None)
+            _INFERENCE_SEMAPHORE.release()
+
+
+@app.get("/generate/jobs/{job_id}", response_model=GenerationJobStatusResponse)
+def get_generation_job(job_id: str) -> GenerationJobStatusResponse:
+    """Poll the status and result of an asynchronous generation job."""
+    with _JOBS_LOCK:
+        _prune_jobs_locked()
+        job = _GENERATION_JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail=f"Generation job '{job_id}' not found.")
+        return GenerationJobStatusResponse(
+            job_id=job.job_id,
+            status=job.status,
+            created_at=job.created_at,
+            completed_at=job.completed_at,
+            result=job.result,
+            error=job.error,
+            status_code=job.status_code,
+        )
 
 
 def _configure_frontend_serving(application: FastAPI) -> None:

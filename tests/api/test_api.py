@@ -160,3 +160,65 @@ def test_model_unavailable_oom_and_queue_full_return_503_without_leaks():
         with pytest.raises(HTTPException) as exc_q:
             api.generate(TextToSQLRequest(database_id="test_company", question="list"))
         assert exc_q.value.status_code == 503
+
+
+def test_async_generation_jobs_lifecycle_and_errors():
+    import time
+
+    # Unknown DB fails fast with 400
+    with pytest.raises(HTTPException) as exc_db:
+        api.create_generation_job(TextToSQLRequest(database_id="missing_db", question="list"))
+    assert exc_db.value.status_code == 400
+
+    # Unknown job ID returns 404
+    with pytest.raises(HTTPException) as exc_404:
+        api.get_generation_job("job_does_not_exist")
+    assert exc_404.value.status_code == 404
+
+    # Happy path job completion
+    gen_ok, _ = _with_stub_generator({1: ["<sql>SELECT name FROM employee</sql>"]})
+    with patch.object(api, "generator", gen_ok):
+        created = api.create_generation_job(
+            TextToSQLRequest(database_id="test_company", question="list employee name")
+        )
+        assert created.status == "running"
+        deadline = time.perf_counter() + 5.0
+        polled = api.get_generation_job(created.job_id)
+        while polled.status == "running" and time.perf_counter() < deadline:
+            time.sleep(0.02)
+            polled = api.get_generation_job(created.job_id)
+
+    assert polled.status == "completed"
+    assert polled.result is not None
+    assert polled.result.sql == "SELECT name FROM employee"
+    assert polled.result.execution_verified is True
+
+    # Failure path maps ModelUnavailableError to status="failed", status_code=503 and releases semaphore
+    class _BrokenBackend:
+        def is_ready(self):
+            return False
+
+        def status(self):
+            return {"loaded": False}
+
+        def generate(self, **_kwargs):
+            raise ModelUnavailableError("C:\\secret\\missing")
+
+    gen_broken = SQLGenerator(registry=api.registry, sandbox=SQLiteSandbox(), inference_backend=_BrokenBackend())
+    with patch.object(api, "generator", gen_broken):
+        created_err = api.create_generation_job(
+            TextToSQLRequest(database_id="test_company", question="list employee name")
+        )
+        deadline = time.perf_counter() + 5.0
+        polled_err = api.get_generation_job(created_err.job_id)
+        while polled_err.status == "running" and time.perf_counter() < deadline:
+            time.sleep(0.02)
+            polled_err = api.get_generation_job(created_err.job_id)
+
+    assert polled_err.status == "failed"
+    assert polled_err.status_code == 503
+    assert polled_err.error is not None and "C:\\secret" not in polled_err.error
+
+    # Verify semaphore was released after failure
+    assert api._INFERENCE_SEMAPHORE.acquire(timeout=0.05) is True
+    api._INFERENCE_SEMAPHORE.release()

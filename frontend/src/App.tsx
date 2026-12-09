@@ -3,6 +3,7 @@ import {
   ActivePage,
   DatabaseMetadata,
   InferenceMode,
+  ModelChoice,
   TextToSQLResponse,
 } from './types';
 import { Header } from './components/layout/Header';
@@ -14,6 +15,7 @@ import { ModelInfoPage } from './pages/ModelInfoPage';
 import { SchemaExplorerPage } from './pages/SchemaExplorerPage';
 import { SettingsPage } from './pages/SettingsPage';
 import {
+  ApiError,
   checkBackendHealth,
   fetchDatabases,
   fetchSchema,
@@ -35,6 +37,7 @@ export const App: React.FC = () => {
 
   // Backend & Database State
   const [isBackendOnline, setIsBackendOnline] = useState<boolean>(false);
+  const [apiConfigVersion, setApiConfigVersion] = useState<number>(0);
   const [databases, setDatabases] = useState<string[]>(['test_company']);
   const [selectedDatabase, setSelectedDatabase] = useState<string>('test_company');
   const [schemaMetadata, setSchemaMetadata] = useState<DatabaseMetadata | null>(null);
@@ -43,11 +46,16 @@ export const App: React.FC = () => {
   // Workspace & Query State
   const [question, setQuestion] = useState<string>('list employee name');
   const [mode, setMode] = useState<InferenceMode>(() => getStoredMode());
+  const [modelChoice, setModelChoice] = useState<ModelChoice>('SFT + GRPO (RLVR)');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [lastResponse, setLastResponse] = useState<TextToSQLResponse | null>(null);
   const [editedSql, setEditedSql] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [historyCount, setHistoryCount] = useState<number>(() => getStoredHistory().length);
+
+  const handleApiConfigChange = useCallback(() => {
+    setApiConfigVersion(v => v + 1);
+  }, []);
 
   // Apply theme to document element
   const handleSetTheme = (newTheme: 'dark' | 'light') => {
@@ -73,40 +81,61 @@ export const App: React.FC = () => {
     checkHealth();
     const interval = setInterval(checkHealth, 30000);
     return () => clearInterval(interval);
-  }, [checkHealth]);
+  }, [checkHealth, apiConfigVersion]);
 
-  // Load Database List on Mount and when Backend comes online
+  // Load Database List on Mount, when Backend comes online, or when API config changes
   useEffect(() => {
+    let cancelled = false;
     async function loadDatabases() {
       try {
         const dbs = await fetchDatabases();
+        if (cancelled) return;
         if (dbs && dbs.length > 0) {
           setDatabases(dbs);
           setSelectedDatabase(prev => (dbs.includes(prev) ? prev : dbs[0]));
         }
+        setError(prev => (prev && prev.includes('Unauthorized (HTTP 401)') ? null : prev));
       } catch (err) {
-        console.warn('Could not fetch databases list on mount:', err);
+        if (cancelled) return;
+        if (err instanceof ApiError && err.statusCode === 401) {
+          setError(err.message);
+        } else {
+          console.warn('Could not fetch databases list:', err);
+        }
       }
     }
     loadDatabases();
-  }, [isBackendOnline]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isBackendOnline, apiConfigVersion]);
 
-  // Load Schema when selected database changes
+  // Load Schema when selected database changes, backend reconnects, or API config changes
   useEffect(() => {
+    let cancelled = false;
     async function loadSchema() {
       if (!selectedDatabase) return;
       try {
         const schemaRes = await fetchSchema(selectedDatabase);
+        if (cancelled) return;
         setSchemaMetadata(schemaRes.metadata);
         setSchemaPromptText(schemaRes.schema_text);
       } catch (err) {
-        console.warn(`Could not load schema for database "${selectedDatabase}":`, err);
+        if (cancelled) return;
+        if (err instanceof ApiError && err.statusCode === 401) {
+          setError(err.message);
+        } else {
+          console.warn(`Could not load schema for database "${selectedDatabase}":`, err);
+        }
         setSchemaMetadata(null);
         setSchemaPromptText('');
       }
     }
     loadSchema();
-  }, [selectedDatabase]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDatabase, isBackendOnline, apiConfigVersion]);
 
   // Refresh history count badge
   const refreshHistoryBadge = useCallback(() => {
@@ -128,6 +157,7 @@ export const App: React.FC = () => {
         database_id: selectedDatabase,
         num_candidates: numCandidates,
         execute: true,
+        model_choice: modelChoice,
       });
 
       setLastResponse(response);
@@ -141,7 +171,7 @@ export const App: React.FC = () => {
         status: (response.status as any) || 'success',
         mode,
         rowCount: response.execution?.row_count,
-        latencyMs: response.latency_ms?.total || response.latency_ms?.sandbox,
+        latencyMs: response.latency_ms?.total || response.latency_ms?.execution || response.latency_ms?.sandbox,
       });
       refreshHistoryBadge();
     } catch (err: unknown) {
@@ -200,6 +230,7 @@ export const App: React.FC = () => {
           setTheme={handleSetTheme}
           isBackendOnline={isBackendOnline}
           selectedDatabase={selectedDatabase}
+          onOpenSettings={() => setActivePage('settings')}
         />
 
         {/* Page Content Container */}
@@ -213,6 +244,8 @@ export const App: React.FC = () => {
               databases={databases}
               mode={mode}
               setMode={setMode}
+              modelChoice={modelChoice}
+              setModelChoice={setModelChoice}
               onGenerate={handleGenerate}
               isLoading={isLoading}
               onClear={handleClear}
@@ -254,6 +287,7 @@ export const App: React.FC = () => {
               defaultMode={mode}
               setDefaultMode={setMode}
               onRefreshHistoryBadge={refreshHistoryBadge}
+              onApiConfigChange={handleApiConfigChange}
             />
           )}
         </main>

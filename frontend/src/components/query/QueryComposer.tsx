@@ -1,7 +1,13 @@
 import React from 'react';
-import { Sparkles, Trash2, Cpu, Database, RefreshCw } from 'lucide-react';
-import { InferenceMode } from '../../types';
+import { Sparkles, Trash2, Cpu, Database, RefreshCw, Layers } from 'lucide-react';
+import { InferenceMode, ModelChoice } from '../../types';
 import { SAMPLE_QUESTIONS } from '../../data/sampleQuestions';
+
+const MODEL_VARIANTS: ModelChoice[] = [
+  'SFT + GRPO (RLVR)',
+  'QLoRA SFT Baseline',
+  'Qwen2.5-Coder-1.5B (Zero-Shot)',
+];
 
 interface QueryComposerProps {
   question: string;
@@ -11,6 +17,8 @@ interface QueryComposerProps {
   databases: string[];
   mode: InferenceMode;
   setMode: (mode: InferenceMode) => void;
+  modelChoice: ModelChoice;
+  setModelChoice: (choice: ModelChoice) => void;
   onGenerate: () => void;
   isLoading: boolean;
   onClear: () => void;
@@ -25,6 +33,8 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
   databases,
   mode,
   setMode,
+  modelChoice,
+  setModelChoice,
   onGenerate,
   isLoading,
   onClear,
@@ -79,6 +89,30 @@ export const QueryComposer: React.FC<QueryComposerProps> = ({
             {databases.map(db => (
               <option key={db} value={db}>
                 {db}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Model Variant Selector */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Layers size={15} color="var(--qa-accent)" />
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>
+            Model:
+          </span>
+          <select
+            value={modelChoice}
+            onChange={e => setModelChoice(e.target.value as ModelChoice)}
+            style={{
+              padding: '5px 10px',
+              fontSize: '12px',
+              fontWeight: 500,
+              cursor: 'pointer',
+            }}
+          >
+            {MODEL_VARIANTS.map(variant => (
+              <option key={variant} value={variant}>
+                {variant}
               </option>
             ))}
           </select>

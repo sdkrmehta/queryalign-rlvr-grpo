@@ -93,6 +93,8 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
   };
 
   const astCode = validation.error_code || 'REJECTED';
+  const execMs = latency_ms?.execution ?? latency_ms?.sandbox;
+  const genMs = latency_ms?.generation;
   const metricHeaderStyle: React.CSSProperties = {
     display: 'flex',
     justifyContent: 'space-between',
@@ -205,7 +207,7 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
               Execution Latency
             </span>
             <span className="qa-badge qa-badge-success">
-              {latency_ms?.sandbox && latency_ms.sandbox < 2000 ? 'Safe' : 'Normal'}
+              {typeof execMs === 'number' && execMs < 2500 ? 'Safe' : 'Normal'}
             </span>
           </div>
           <div style={metricValueRowStyle}>
@@ -215,7 +217,9 @@ export const ResultsWorkspace: React.FC<ResultsWorkspaceProps> = ({
             </span>
           </div>
           <div style={{ fontSize: '11px', color: 'var(--qa-text-muted)', marginTop: '4px' }}>
-            SQLite sandbox VM progress execution
+            {typeof genMs === 'number' || typeof execMs === 'number'
+              ? `LLM: ${typeof genMs === 'number' ? `${genMs.toFixed(0)} ms` : 'N/A'} • Sandbox: ${typeof execMs === 'number' ? `${execMs.toFixed(1)} ms` : 'N/A'}`
+              : 'SQLite sandbox VM progress execution'}
           </div>
         </div>
       </div>

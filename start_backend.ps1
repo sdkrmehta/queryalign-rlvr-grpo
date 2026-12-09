@@ -44,7 +44,9 @@ $repoRoot = $PSScriptRoot
 $pythonExe = Resolve-WorkingPython -RepoRoot $repoRoot
 $env:PYTHONPATH = "$repoRoot\src;$repoRoot;$repoRoot\.venv\Lib\site-packages"
 
-if (-not $env:CORS_ORIGINS) {
+$envFile = Join-Path $repoRoot ".env"
+$envHasCors = (Test-Path $envFile) -and (Select-String -Path $envFile -Pattern "^\s*CORS_ORIGINS\s*=" -Quiet)
+if (-not $env:CORS_ORIGINS -and -not $envHasCors) {
     $env:CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 }
 

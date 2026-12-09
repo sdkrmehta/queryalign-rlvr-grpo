@@ -501,8 +501,8 @@ The backend loads `.env` from the repository root (or current working directory)
 | :--- | :--- | :--- |
 | `HOST` | `127.0.0.1` (`start_backend.*`) | Bind host used by `start_backend.bat` and `start_backend.ps1`. |
 | `PORT` | `8000` | Bind port used by `start_backend.*`, `Dockerfile`, and `render.yaml`. |
-| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins for FastAPI (`GET`, `POST`, `OPTIONS`). |
-| `API_AUTH_TOKEN` | `""` | Optional shared secret enabling `Bearer <token>` / `X-API-Key` auth on `/generate` and `/databases*` (keeps `/health`, `/ready`, `/` open). **Leave unset** for local React/Streamlit UIs because those clients do not attach auth headers. |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins for FastAPI (`GET`, `POST`, `OPTIONS`). Add your Render `https://*.onrender.com` URL when using split hosting. |
+| `API_AUTH_TOKEN` | `""` | Optional shared secret enabling `Bearer <token>` / `X-API-Key` auth on `/generate*` and `/databases*` (keeps `/health`, `/ready`, `/`, and `OPTIONS` preflights open). Enter the matching token in the React **Settings** page when exposing a local backend through a tunnel (leave unset when using `app/dashboard.py`, which does not send auth headers). |
 | `LOG_LEVEL` | `INFO` | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
 | `SANDBOX_ROW_LIMIT` | `5000` | Max rows fetched per SQLite query before returning `RESULT_TRUNCATED`. |
 | `SANDBOX_BYTE_LIMIT` | `1048576` (`1 MiB`) | Max serialized result byte budget per query. |
@@ -558,6 +558,7 @@ uvicorn sql_grpo.serving.api:app --host 127.0.0.1 --port 8000
 - `GET /databases` — Lists approved SQLite databases registered under `DATA_ROOT`
 - `GET /databases/{db_id}/schema` — Returns M-Schema prompt text and structured table/column/FK metadata
 - `POST /generate` — Runs local open-weight generation (`Greedy` when `num_candidates=1`, `Majority@8` when `num_candidates=8`), AST policy validation, and sandboxed SQLite execution
+- `POST /generate/jobs` & `GET /generate/jobs/{job_id}` — Asynchronous job submission (`202 Accepted`) and polling endpoints used by the React SPA to avoid tunnel/reverse-proxy timeouts during long inference runs
 - `GET /docs` — Interactive Swagger UI (plus unified React SPA at `/` when `frontend/dist/index.html` exists)
 
 ### B. Run the React Frontend Workbench

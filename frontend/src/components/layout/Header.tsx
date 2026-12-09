@@ -8,6 +8,7 @@ interface HeaderProps {
   setTheme: (t: 'dark' | 'light') => void;
   isBackendOnline: boolean;
   selectedDatabase: string;
+  onOpenSettings?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -16,6 +17,7 @@ export const Header: React.FC<HeaderProps> = ({
   setTheme,
   isBackendOnline,
   selectedDatabase,
+  onOpenSettings,
 }) => {
   return (
     <header
@@ -84,8 +86,14 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Backend Online/Offline Status Indicator */}
-        <div
-          title={isBackendOnline ? 'FastAPI serving backend is connected and healthy.' : 'Backend unreachable. Run: uvicorn sql_grpo.serving.api:app --port 8000'}
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          title={
+            isBackendOnline
+              ? 'FastAPI serving backend is connected and healthy. Click to open connection settings.'
+              : 'Backend unreachable. Start your local server/tunnel or configure Backend URL in Settings.'
+          }
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -97,11 +105,12 @@ export const Header: React.FC<HeaderProps> = ({
             border: `1px solid ${isBackendOnline ? 'var(--qa-success-border)' : 'var(--qa-warning-border)'}`,
             backgroundColor: isBackendOnline ? 'var(--qa-success-bg)' : 'var(--qa-warning-bg)',
             color: isBackendOnline ? 'var(--qa-success)' : 'var(--qa-warning)',
+            cursor: onOpenSettings ? 'pointer' : 'default',
           }}
         >
           <Activity size={14} />
-          <span>{isBackendOnline ? 'API Connected' : 'API Offline (Port 8000)'}</span>
-        </div>
+          <span>{isBackendOnline ? 'API Connected' : 'API Offline'}</span>
+        </button>
 
         {/* Dialect Info */}
         <div

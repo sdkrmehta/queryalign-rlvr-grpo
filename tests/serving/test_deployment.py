@@ -115,8 +115,66 @@ def test_optional_api_auth_middleware_and_client_hostport():
         # Protected endpoints require Bearer or X-API-Key when API_AUTH_TOKEN is set
         assert api.is_http_request_authorized("/databases", []) is False
         assert api.is_http_request_authorized("/generate", [(b"x-api-key", b"wrong")]) is False
+        assert api.is_http_request_authorized("/generate/jobs", [], method="POST") is False
+        assert api.is_http_request_authorized("/generate/jobs/job_1", [], method="GET") is False
         assert api.is_http_request_authorized("/databases", [(b"authorization", b"Bearer test-secret-token")]) is True
         assert api.is_http_request_authorized("/generate", [(b"x-api-key", b"test-secret-token")]) is True
+        assert api.is_http_request_authorized("/generate/jobs", [(b"authorization", b"Bearer test-secret-token")], method="POST") is True
+
+        # CORS preflight OPTIONS must remain open even when API_AUTH_TOKEN is enabled
+        assert api.is_http_request_authorized("/generate", [], method="OPTIONS") is True
+        assert api.is_http_request_authorized("/generate/jobs", [], method="OPTIONS") is True
+        assert api.is_http_request_authorized("/databases", [], method="OPTIONS") is True
+
+
+def test_cors_wrapping_allows_preflight_and_attaches_cors_to_401():
+    from fastapi.middleware.cors import CORSMiddleware
+    from fastapi.testclient import TestClient
+
+    cors_app = FastAPI()
+
+    @cors_app.get("/databases")
+    def _dbs():
+        return {"databases": ["test_company"]}
+
+    cors_app.add_middleware(api._OptionalAPIAuthASGIMiddleware)
+    cors_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://queryalign-ui.onrender.com"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key", "ngrok-skip-browser-warning"],
+    )
+
+    test_client = TestClient(cors_app)
+    with patch.object(api, "_API_AUTH_TOKEN", "secret-123"):
+        preflight = test_client.options(
+            "/databases",
+            headers={
+                "Origin": "https://queryalign-ui.onrender.com",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization,ngrok-skip-browser-warning",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers.get("access-control-allow-origin") == "https://queryalign-ui.onrender.com"
+
+        unauth = test_client.get(
+            "/databases",
+            headers={"Origin": "https://queryalign-ui.onrender.com"},
+        )
+        assert unauth.status_code == 401
+        assert unauth.headers.get("access-control-allow-origin") == "https://queryalign-ui.onrender.com"
+
+        authed = test_client.get(
+            "/databases",
+            headers={
+                "Origin": "https://queryalign-ui.onrender.com",
+                "Authorization": "Bearer secret-123",
+            },
+        )
+        assert authed.status_code == 200
+        assert authed.json() == {"databases": ["test_company"]}
 
 
 def test_spa_static_serving_and_path_traversal_guard(tmp_path, monkeypatch):
@@ -196,6 +254,14 @@ def test_render_deployment_files_are_valid():
     assert svc["disk"]["mountPath"] == "/var/data"
     env_keys = {item["key"] for item in svc["envVars"]}
     assert {"DATA_ROOT", "OUTPUT_ROOT", "HF_HOME", "SERVING_CPU_DTYPE", "MAX_CONCURRENT_INFERENCE"} <= env_keys
+
+    static_bp = yaml.safe_load((repo_root / "render-frontend-static.yaml").read_text(encoding="utf-8"))
+    assert isinstance(static_bp, dict) and "services" in static_bp and len(static_bp["services"]) >= 1
+    static_svc = static_bp["services"][0]
+    assert static_svc["type"] == "web"
+    assert static_svc["runtime"] == "static"
+    assert static_svc["rootDir"] == "frontend"
+    assert static_svc["staticPublishPath"] == "dist"
 
 
 def test_fixtures_package_imports_without_repo_root_on_syspath(tmp_path):

@@ -51,7 +51,7 @@ export interface TextToSQLResponse {
   verification_label?: string | null;
   validation: ValidationStatus;
   execution?: ExecutionStatus | null;
-  result_preview?: Array<Array<string | number | null>> | null;
+  result_preview?: Array<Array<string | number | boolean | null>> | null;
   columns?: string[] | null;
   consensus?: ConsensusStatus | null;
   candidate_count?: number | null;

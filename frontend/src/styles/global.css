@@ -165,6 +165,7 @@ pre {
 
 .qa-card {
   min-width: 0;
+  overflow-wrap: anywhere;
   background-color: var(--qa-bg-card);
   border: 1px solid var(--qa-border);
   border-radius: var(--qa-radius-md);
@@ -184,6 +185,9 @@ pre {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
   flex-shrink: 0;
   font-size: 11px;
@@ -192,6 +196,16 @@ pre {
   padding: 4px 9px;
   border-radius: var(--qa-radius-full);
   letter-spacing: 0.01em;
+}
+
+.qa-badge > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qa-badge > svg {
+  flex-shrink: 0;
 }
 
 .qa-badge-neutral {
@@ -774,7 +788,7 @@ pre {
 
 .qa-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
   gap: 12px;
 }
 
@@ -954,8 +968,10 @@ pre {
 
 .qa-sql-output-table th {
   font-family: var(--qa-font-code);
-  font-size: 12px;
-  letter-spacing: 0.03em;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0.01em;
 }
 
 .qa-sql-output-table td {

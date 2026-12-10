@@ -149,6 +149,8 @@ export const App: React.FC = () => {
 
     setIsLoading(true);
     setError(null);
+    setLastResponse(null);
+    setEditedSql('');
 
     const numCandidates = mode === 'majority8' ? 8 : 1;
 

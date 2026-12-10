@@ -2,8 +2,10 @@
 
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from decimal import Decimal
 import hmac
 import logging
+import math
 import os
 from pathlib import Path
 import threading
@@ -73,8 +75,31 @@ def _env_float(name: str, default: float) -> float:
 
 _MAX_CONCURRENT_INFERENCE = max(1, _env_int("MAX_CONCURRENT_INFERENCE", 2))
 _INFERENCE_SEMAPHORE = threading.Semaphore(_MAX_CONCURRENT_INFERENCE)
+_API_PREVIEW_ROW_LIMIT = max(10, _env_int("API_PREVIEW_ROW_LIMIT", 500))
 _DATA_ROOT = os.getenv("DATA_ROOT", "./data")
 _API_AUTH_TOKEN = (os.getenv("API_AUTH_TOKEN") or "").strip()
+
+
+def _serialize_result_cell(val: Any) -> Any:
+    """Converts SQLite cell values to JSON-compliant primitives without losing type fidelity."""
+    if val is None or isinstance(val, (bool, int, str)):
+        return val
+    if isinstance(val, float):
+        if math.isnan(val):
+            return "NaN"
+        if math.isinf(val):
+            return "Infinity" if val > 0 else "-Infinity"
+        return val
+    if isinstance(val, Decimal):
+        if val.is_nan():
+            return "NaN"
+        if val.is_infinite():
+            return "Infinity" if val > 0 else "-Infinity"
+        return float(val) if val.as_tuple().exponent < 0 else int(val)
+    if isinstance(val, (bytes, bytearray, memoryview)):
+        raw = bytes(val)
+        return f"0x{raw.hex()}" if len(raw) <= 64 else f"0x{raw[:64].hex()}… ({len(raw)} bytes)"
+    return str(val)
 
 registry = DatabaseRegistry(data_root=_DATA_ROOT)
 sandbox = SQLiteSandbox(
@@ -450,15 +475,18 @@ def _run_generation_locked(req: TextToSQLRequest, req_id: str, start_time: float
             error_code=res.error_code,
             error_message=res.error_message_safe,
         )
-        if res.truncated or not res.complete:
-            resp_status = "truncated"
-        elif not res.success:
+        if not res.success:
             resp_status = "execution_error"
+        elif res.truncated or not res.complete:
+            resp_status = "truncated"
         else:
             exec_verified = True
+            columns = list(res.columns)
             if res.rows is not None:
-                result_preview = [list(r) for r in res.rows[:10]]
-                columns = res.columns
+                result_preview = [
+                    [_serialize_result_cell(cell) for cell in r]
+                    for r in res.rows[:_API_PREVIEW_ROW_LIMIT]
+                ]
 
     resp = TextToSQLResponse(
         request_id=req_id,

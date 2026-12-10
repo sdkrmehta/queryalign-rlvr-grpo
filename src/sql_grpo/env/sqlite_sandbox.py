@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 import sqlite3
 import time
 from typing import TYPE_CHECKING, Any, List, Mapping, Optional, Set, Tuple, Union
@@ -15,6 +16,19 @@ DEFAULT_ROW_LIMIT = 5000
 DEFAULT_BYTE_LIMIT = 1_048_576  # 1 MiB
 DEFAULT_TIMEOUT_SECONDS = 2.0
 DEFAULT_PROGRESS_OPCODES = 10000
+
+_PATH_LIKE_RE = re.compile(r"(?:[A-Za-z]:\\|/)[^\s'\"`]+")
+
+
+def _sanitize_sqlite_error(exc: Exception, fallback: str) -> str:
+    """Returns concise single-line SQLite diagnostic text with any file paths redacted."""
+    raw = " ".join(str(exc).split())
+    if not raw:
+        return fallback
+    redacted = _PATH_LIKE_RE.sub("<path>", raw)
+    if ".sqlite" in redacted.lower():
+        redacted = re.sub(r"[^\s'\"`]*\.sqlite\d*", "<db>", redacted, flags=re.IGNORECASE)
+    return redacted[:180]
 
 
 def _estimate_value_bytes(val: Any) -> int:
@@ -223,7 +237,7 @@ class SQLiteSandbox:
                 is_safe = False
             else:
                 err_code = "SQLITE_OPERATIONAL_ERROR"
-                msg = "SQLite operational error during execution"
+                msg = _sanitize_sqlite_error(e, "SQLite operational error during execution")
                 is_safe = True
 
             return ExecutionResult(

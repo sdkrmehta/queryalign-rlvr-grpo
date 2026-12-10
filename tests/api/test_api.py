@@ -222,3 +222,80 @@ def test_async_generation_jobs_lifecycle_and_errors():
     # Verify semaphore was released after failure
     assert api._INFERENCE_SEMAPHORE.acquire(timeout=0.05) is True
     api._INFERENCE_SEMAPHORE.release()
+
+
+def test_execution_results_preserve_all_rows_types_nulls_empty_and_runtime_errors():
+    import json
+
+    # 1. Cross join returning > 10 rows (25 rows) preserves all rows and exact column casing
+    sql_25_rows = (
+        "<sql>SELECT e1.name AS EmployeeName, e2.salary AS SalaryAmount "
+        "FROM employee AS e1 CROSS JOIN employee AS e2</sql>"
+    )
+    gen_25, _ = _with_stub_generator({1: [sql_25_rows]})
+    with patch.object(api, "generator", gen_25):
+        res_25 = api.generate(
+            TextToSQLRequest(database_id="test_company", question="pair employees")
+        )
+    assert res_25.status == "success"
+    assert res_25.execution_verified is True
+    assert res_25.columns == ["EmployeeName", "SalaryAmount"]
+    assert res_25.execution is not None and res_25.execution.row_count == 25
+    assert res_25.result_preview is not None and len(res_25.result_preview) == 25
+
+    # 2. Empty result set (0 rows) preserves column names and complete=True
+    gen_empty, _ = _with_stub_generator(
+        {1: ["<sql>SELECT name, salary FROM employee WHERE salary < 0</sql>"]}
+    )
+    with patch.object(api, "generator", gen_empty):
+        res_empty = api.generate(
+            TextToSQLRequest(database_id="test_company", question="negative salary")
+        )
+    assert res_empty.status == "success"
+    assert res_empty.execution_verified is True
+    assert res_empty.columns == ["name", "salary"]
+    assert res_empty.result_preview == []
+    assert res_empty.execution is not None and res_empty.execution.row_count == 0
+
+    # 3. Special types (NULL, empty string, zero, float, NaN/Inf, bytes) serialize cleanly to JSON
+    assert api._serialize_result_cell(None) is None
+    assert api._serialize_result_cell("") == ""
+    assert api._serialize_result_cell(0) == 0
+    assert api._serialize_result_cell(False) is False
+    assert api._serialize_result_cell(float("nan")) == "NaN"
+    assert api._serialize_result_cell(float("inf")) == "Infinity"
+    assert api._serialize_result_cell(b"\xde\xad\xbe\xef") == "0xdeadbeef"
+    json.dumps(
+        [
+            api._serialize_result_cell(v)
+            for v in (None, "", 0, False, float("nan"), float("inf"), b"\x01\x02")
+        ]
+    )
+
+    gen_types, _ = _with_stub_generator(
+        {1: ["<sql>SELECT NULL AS null_col, '' AS empty_col, 0 AS zero_col, 12.5 AS num_col FROM employee LIMIT 1</sql>"]}
+    )
+    with patch.object(api, "generator", gen_types):
+        res_types = api.generate(
+            TextToSQLRequest(database_id="test_company", question="special types")
+        )
+    assert res_types.status == "success"
+    assert res_types.columns == ["null_col", "empty_col", "zero_col", "num_col"]
+    assert res_types.result_preview == [[None, "", 0, 12.5]]
+
+    # 4. Runtime SQLite operational failure reports execution_error (never mislabeled as truncated)
+    gen_err, _ = _with_stub_generator(
+        {1: ["<sql>SELECT COUNT(DISTINCT emp_id, name) FROM employee</sql>"]}
+    )
+    with patch.object(api, "generator", gen_err):
+        res_err = api.generate(
+            TextToSQLRequest(database_id="test_company", question="bad distinct count")
+        )
+    assert res_err.status == "execution_error"
+    assert res_err.execution_verified is False
+    assert res_err.execution is not None
+    assert res_err.execution.success is False
+    assert res_err.execution.truncated is False
+    assert res_err.execution.error_code == "SQLITE_OPERATIONAL_ERROR"
+    assert res_err.execution.error_message and "count" in res_err.execution.error_message.lower()
+    assert res_err.result_preview is None

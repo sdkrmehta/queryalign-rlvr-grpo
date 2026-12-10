@@ -125,7 +125,9 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
             fontSize: '12px',
           }}
         >
-          No tables match &ldquo;{searchTerm}&rdquo;.
+          {tableEntries.length === 0
+            ? `No tables found in ${databaseId}.`
+            : `No tables match “${searchTerm}”.`}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

@@ -1,27 +1,27 @@
 import React, { useState } from 'react';
 import {
-  Settings,
-  Moon,
-  Sun,
-  Trash2,
   Activity,
-  Zap,
-  Check,
-  RefreshCw,
   AlertCircle,
-  Link2,
+  Check,
+  Eye,
+  EyeOff,
   KeyRound,
+  Link2,
+  RefreshCw,
   RotateCcw,
+  ShieldCheck,
+  Trash2,
+  Zap,
 } from 'lucide-react';
 import { InferenceMode } from '../types';
 import {
   clearHistory,
   getStoredApiBaseUrl,
   getStoredApiToken,
+  getStoredHistory,
   setStoredApiBaseUrl,
   setStoredApiToken,
   setStoredMode,
-  setStoredTheme,
 } from '../services/storage';
 import {
   checkBackendHealth,
@@ -32,8 +32,6 @@ import {
 } from '../services/api';
 
 interface SettingsPageProps {
-  theme: 'dark' | 'light';
-  setTheme: (t: 'dark' | 'light') => void;
   defaultMode: InferenceMode;
   setDefaultMode: (m: InferenceMode) => void;
   onRefreshHistoryBadge: () => void;
@@ -41,8 +39,6 @@ interface SettingsPageProps {
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
-  theme,
-  setTheme,
   defaultMode,
   setDefaultMode,
   onRefreshHistoryBadge,
@@ -50,6 +46,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 }) => {
   const [apiUrlInput, setApiUrlInput] = useState<string>(() => getStoredApiBaseUrl());
   const [apiTokenInput, setApiTokenInput] = useState<string>(() => getStoredApiToken());
+  const [showToken, setShowToken] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
   const [healthStatus, setHealthStatus] = useState<{
@@ -60,6 +57,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   } | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [historyItemsCount, setHistoryItemsCount] = useState(() => getStoredHistory().length);
 
   const showNotice = () => {
     setSavedNotice(true);
@@ -69,12 +68,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const handleModeChange = (mode: InferenceMode) => {
     setDefaultMode(mode);
     setStoredMode(mode);
-    showNotice();
-  };
-
-  const handleThemeChange = (newTheme: 'dark' | 'light') => {
-    setTheme(newTheme);
-    setStoredTheme(newTheme);
     showNotice();
   };
 
@@ -139,11 +132,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     await runConnectionProbe();
   };
 
-  const handleClearHistory = () => {
-    if (window.confirm('Delete all stored query history?')) {
-      clearHistory();
-      onRefreshHistoryBadge();
-    }
+  const handleConfirmClearHistory = () => {
+    clearHistory();
+    setHistoryItemsCount(0);
+    setConfirmClearHistory(false);
+    onRefreshHistoryBadge();
+    showNotice();
   };
 
   const activeApiTarget = getApiBase() || 'Same-Origin';
@@ -151,74 +145,98 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   return (
     <div className="qa-page-container" style={{ maxWidth: '880px' }}>
-      {/* Header */}
-      <div className="qa-section-card" style={{ padding: '1.1rem 1.25rem' }}>
-        <div className="qa-flex-between-wrap">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-            <Settings size={20} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
-            <h1 style={{ fontSize: '18px', fontWeight: 800 }}>Settings</h1>
-          </div>
-
-          {savedNotice && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '12px',
-                fontWeight: 600,
-                color: 'var(--qa-success)',
-                backgroundColor: 'var(--qa-success-bg)',
-                padding: '4px 10px',
-                borderRadius: 'var(--qa-radius-sm)',
-                border: '1px solid var(--qa-success-border)',
-              }}
-            >
-              <Check size={14} />
-              <span>Saved</span>
-            </div>
-          )}
+      {/* Page Hero */}
+      <div className="qa-page-hero">
+        <div style={{ minWidth: 0 }}>
+          <h1 className="qa-page-title">Settings</h1>
+          <p className="qa-page-subtitle">
+            Manage FastAPI serving endpoints, authentication tokens, and workbench defaults.
+          </p>
         </div>
+
+        {savedNotice && (
+          <span className="qa-badge qa-badge-success qa-fade-up">
+            <Check size={12.5} />
+            <span>Preferences Saved</span>
+          </span>
+        )}
       </div>
 
-      {/* Backend Connection */}
-      <div className="qa-section-card">
-        <div className="qa-flex-between-wrap" style={{ marginBottom: '12px' }}>
-          <div style={{ minWidth: 0, flex: '1 1 240px' }}>
-            <h2 style={{ fontSize: '15px', fontWeight: 700 }}>Backend Connection</h2>
-            <div className="qa-wrap-anywhere" style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '2px' }}>
-              Target: <code>{activeApiTarget}</code> (Default: <code>{buildDefaultTarget}</code>)
+      {/* Backend Connection & Auth */}
+      <section className="qa-surface" style={{ padding: '20px' }}>
+        <div
+          className="qa-flex-between-wrap"
+          style={{
+            marginBottom: '16px',
+            paddingBottom: '14px',
+            borderBottom: '1px solid var(--qa-border-subtle)',
+          }}
+        >
+          <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+            <h2 style={{ fontSize: '15px', fontWeight: 600 }}>Backend Connection</h2>
+            <div
+              className="qa-wrap-anywhere"
+              style={{ fontSize: '12px', color: 'var(--qa-text-muted)', marginTop: '3px' }}
+            >
+              Active Target:{' '}
+              <code style={{ color: 'var(--qa-text-primary)' }}>{activeApiTarget}</code> · Build
+              Default: <code>{buildDefaultTarget}</code>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={runConnectionProbe}
+            onClick={() => {
+              onApiConfigChange?.();
+              runConnectionProbe();
+            }}
             disabled={isCheckingHealth}
-            className="qa-btn-ghost qa-touch-target"
-            style={{ gap: '6px', border: '1px solid var(--qa-border)', fontSize: '12px' }}
+            className="qa-btn-secondary qa-touch-target"
           >
-            <RefreshCw size={14} className={isCheckingHealth ? 'qa-spin' : ''} />
+            <RefreshCw size={13.5} className={isCheckingHealth ? 'qa-spin' : ''} />
             <span>Test Connection</span>
           </button>
         </div>
 
-        <form onSubmit={handleSaveApiConfig} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form
+          onSubmit={handleSaveApiConfig}
+          style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
+        >
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-              <Link2 size={13} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
+            <label
+              htmlFor="qa-backend-url-input"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                marginBottom: '6px',
+              }}
+            >
+              <Link2 size={13.5} color="var(--qa-accent-ink)" />
               <span>Backend URL Override</span>
             </label>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <input
+                id="qa-backend-url-input"
                 type="url"
                 value={apiUrlInput}
                 onChange={e => setApiUrlInput(e.target.value)}
                 placeholder="https://your-tunnel.trycloudflare.com"
                 className="qa-input"
-                style={{ flex: '1 1 220px', minWidth: 0, padding: '8px 12px', fontSize: '12px', fontFamily: 'var(--qa-font-mono)' }}
+                style={{
+                  flex: '1 1 240px',
+                  minWidth: 0,
+                  fontSize: '12.5px',
+                  fontFamily: 'var(--qa-font-mono)',
+                }}
               />
-              <button type="button" onClick={handleResetApiUrl} className="qa-btn-ghost qa-touch-target" style={{ border: '1px solid var(--qa-border)', fontSize: '12px' }}>
+              <button
+                type="button"
+                onClick={handleResetApiUrl}
+                className="qa-btn-secondary qa-touch-target"
+              >
                 <RotateCcw size={13} />
                 <span>Reset</span>
               </button>
@@ -226,43 +244,80 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-              <KeyRound size={13} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
+            <label
+              htmlFor="qa-api-token-input"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                marginBottom: '6px',
+              }}
+            >
+              <KeyRound size={13.5} color="var(--qa-accent-ink)" />
               <span>API Auth Token (Optional)</span>
             </label>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <input
-                type="password"
-                value={apiTokenInput}
-                onChange={e => setApiTokenInput(e.target.value)}
-                placeholder="Bearer token"
-                className="qa-input"
-                style={{ flex: '1 1 220px', minWidth: 0, padding: '8px 12px', fontSize: '12px', fontFamily: 'var(--qa-font-mono)' }}
-              />
+              <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 0 }}>
+                <input
+                  id="qa-api-token-input"
+                  type={showToken ? 'text' : 'password'}
+                  value={apiTokenInput}
+                  onChange={e => setApiTokenInput(e.target.value)}
+                  placeholder="Bearer token (when API_AUTH_TOKEN is enabled)"
+                  className="qa-input"
+                  style={{
+                    paddingRight: '36px',
+                    fontSize: '12.5px',
+                    fontFamily: 'var(--qa-font-mono)',
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowToken(prev => !prev)}
+                  aria-label={showToken ? 'Hide API token' : 'Show API token'}
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--qa-text-muted)',
+                    padding: '4px',
+                  }}
+                >
+                  {showToken ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
               {apiTokenInput && (
-                <button type="button" onClick={handleClearApiToken} className="qa-btn-ghost qa-touch-target" style={{ border: '1px solid var(--qa-border)', fontSize: '12px' }}>
-                  <span>Clear</span>
+                <button
+                  type="button"
+                  onClick={handleClearApiToken}
+                  className="qa-btn-secondary qa-touch-target"
+                >
+                  Clear Token
                 </button>
               )}
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <button type="submit" className="qa-btn-primary qa-touch-target" style={{ fontSize: '12px', padding: '8px 16px' }}>
+          <div>
+            <button type="submit" className="qa-btn-primary qa-touch-target">
               <Check size={14} />
-              <span>Save &amp; Test</span>
+              <span>Save &amp; Test Connection</span>
             </button>
           </div>
 
           {configError && (
             <div
+              role="alert"
               style={{
-                padding: '8px 12px',
+                padding: '10px 12px',
                 borderRadius: 'var(--qa-radius-sm)',
-                backgroundColor: 'var(--qa-danger-bg)',
-                border: '1px solid var(--qa-danger-border)',
-                color: 'var(--qa-danger)',
-                fontSize: '12px',
+                backgroundColor: 'var(--qa-error-bg)',
+                border: '1px solid var(--qa-error-border)',
+                color: 'var(--qa-error)',
+                fontSize: '12.5px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
@@ -276,21 +331,22 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {healthStatus && (
             <div
               style={{
-                padding: '8px 12px',
+                padding: '10px 12px',
                 borderRadius: 'var(--qa-radius-sm)',
                 backgroundColor: 'var(--qa-success-bg)',
                 border: '1px solid var(--qa-success-border)',
                 color: 'var(--qa-success)',
-                fontSize: '12px',
+                fontSize: '12.5px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
               }}
             >
               <Activity size={14} style={{ flexShrink: 0 }} />
-              <span className="qa-wrap-anywhere">
+              <span className="qa-wrap-anywhere qa-tabular">
                 Connected ({healthStatus.status})
-                {typeof healthStatus.modelReady === 'boolean' && ` · Model: ${healthStatus.modelReady ? 'Loaded' : 'Lazy-load'}`}
+                {typeof healthStatus.modelReady === 'boolean' &&
+                  ` · Model: ${healthStatus.modelReady ? 'Loaded' : 'Lazy-load'}`}
                 {typeof healthStatus.dbCount === 'number' && ` · ${healthStatus.dbCount} DBs`}
               </span>
             </div>
@@ -298,13 +354,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           {healthError && (
             <div
+              role="alert"
               style={{
-                padding: '8px 12px',
+                padding: '10px 12px',
                 borderRadius: 'var(--qa-radius-sm)',
-                backgroundColor: 'var(--qa-danger-bg)',
-                border: '1px solid var(--qa-danger-border)',
-                color: 'var(--qa-danger)',
-                fontSize: '12px',
+                backgroundColor: 'var(--qa-error-bg)',
+                border: '1px solid var(--qa-error-border)',
+                color: 'var(--qa-error)',
+                fontSize: '12.5px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
@@ -315,105 +372,163 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
           )}
         </form>
-      </div>
+      </section>
 
-      {/* Preferences: Theme, Default Mode & History */}
-      <div className="qa-section-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <h2 style={{ fontSize: '15px', fontWeight: 700 }}>Preferences</h2>
+      {/* Workspace Preferences */}
+      <section
+        className="qa-surface"
+        style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}
+      >
+        <h2 style={{ fontSize: '15px', fontWeight: 600 }}>Workbench Preferences</h2>
 
-        <div className="qa-flex-between-wrap" style={{ gap: '12px', paddingBottom: '12px', borderBottom: '1px solid var(--qa-border-subtle)' }}>
-          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-            <div style={{ fontSize: '13px', fontWeight: 600 }}>Theme</div>
-            <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>Interface color mode.</div>
+        {/* Default Inference Mode */}
+        <div
+          className="qa-flex-between-wrap"
+          style={{
+            gap: '12px',
+            paddingBottom: '14px',
+            borderBottom: '1px solid var(--qa-border-subtle)',
+          }}
+        >
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Default Decoding Strategy</div>
+            <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
+              Fast Greedy Pass@1 or 8-sample Majority@8 verification.
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={() => handleThemeChange('dark')}
-              className="qa-btn-ghost qa-touch-target"
-              style={{
-                fontSize: '12px',
-                backgroundColor: theme === 'dark' ? 'var(--qa-accent-subtle)' : 'transparent',
-                color: theme === 'dark' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
-                border: theme === 'dark' ? '1px solid var(--qa-accent)' : '1px solid var(--qa-border)',
-              }}
-            >
-              <Moon size={14} />
-              <span>Dark</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleThemeChange('light')}
-              className="qa-btn-ghost qa-touch-target"
-              style={{
-                fontSize: '12px',
-                backgroundColor: theme === 'light' ? 'var(--qa-accent-subtle)' : 'transparent',
-                color: theme === 'light' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
-                border: theme === 'light' ? '1px solid var(--qa-accent)' : '1px solid var(--qa-border)',
-              }}
-            >
-              <Sun size={14} />
-              <span>Light</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="qa-flex-between-wrap" style={{ gap: '12px', paddingBottom: '12px', borderBottom: '1px solid var(--qa-border-subtle)' }}>
-          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-            <div style={{ fontSize: '13px', fontWeight: 600 }}>Default Inference Mode</div>
-            <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>Greedy Pass@1 or 8-sample Majority@8 voting.</div>
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          <div className="qa-segmented" role="group" aria-label="Default decoding strategy">
             <button
               type="button"
               onClick={() => handleModeChange('greedy')}
-              className="qa-btn-ghost qa-touch-target"
-              style={{
-                fontSize: '12px',
-                backgroundColor: defaultMode === 'greedy' ? 'var(--qa-accent-subtle)' : 'transparent',
-                color: defaultMode === 'greedy' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
-                border: defaultMode === 'greedy' ? '1px solid var(--qa-accent)' : '1px solid var(--qa-border)',
-              }}
+              aria-pressed={defaultMode === 'greedy'}
+              className={`qa-segmented-btn ${defaultMode === 'greedy' ? 'is-active' : ''}`}
             >
-              <Zap size={14} />
+              <Zap size={13.5} />
               <span>Greedy Pass@1</span>
             </button>
             <button
               type="button"
               onClick={() => handleModeChange('majority8')}
-              className="qa-btn-ghost qa-touch-target"
-              style={{
-                fontSize: '12px',
-                backgroundColor: defaultMode === 'majority8' ? 'var(--qa-accent-subtle)' : 'transparent',
-                color: defaultMode === 'majority8' ? 'var(--qa-accent)' : 'var(--qa-text-muted)',
-                border: defaultMode === 'majority8' ? '1px solid var(--qa-accent)' : '1px solid var(--qa-border)',
-              }}
+              aria-pressed={defaultMode === 'majority8'}
+              className={`qa-segmented-btn ${defaultMode === 'majority8' ? 'is-active' : ''}`}
             >
-              <Activity size={14} />
+              <Activity size={13.5} />
               <span>Majority@8</span>
             </button>
           </div>
         </div>
 
+        {/* Local Storage History */}
         <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
-          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-            <div style={{ fontSize: '13px', fontWeight: 600 }}>Query History Storage</div>
-            <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>Clear locally cached queries and SQL responses.</div>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <div style={{ fontSize: '13.5px', fontWeight: 600 }}>
+              Local History Storage ({historyItemsCount})
+            </div>
+            <div style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
+              Remove cached query prompts, generated SQL, and metrics from browser storage.
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleClearHistory}
-            className="qa-btn-ghost qa-touch-target"
-            style={{ color: 'var(--qa-danger)', gap: '6px', border: '1px solid var(--qa-border)', fontSize: '12px' }}
-          >
-            <Trash2 size={14} />
-            <span>Clear History</span>
-          </button>
+          {confirmClearHistory ? (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={handleConfirmClearHistory}
+                className="qa-btn-secondary"
+                style={{
+                  color: 'var(--qa-error)',
+                  borderColor: 'var(--qa-error-border)',
+                  backgroundColor: 'var(--qa-error-bg)',
+                }}
+              >
+                <Trash2 size={13.5} />
+                <span>Confirm Clear</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClearHistory(false)}
+                className="qa-btn-ghost"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClearHistory(true)}
+              disabled={historyItemsCount === 0}
+              className="qa-btn-secondary qa-touch-target"
+              style={{ color: 'var(--qa-error)' }}
+            >
+              <Trash2 size={13.5} />
+              <span>Clear History</span>
+            </button>
+          )}
         </div>
-      </div>
+      </section>
+
+      {/* Sandbox Security Summary */}
+      <section className="qa-surface" style={{ padding: '18px 20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+          <ShieldCheck size={16} color="var(--qa-success)" />
+          <h2 style={{ fontSize: '14.5px', fontWeight: 600 }}>Enforced Sandbox Guardrails</h2>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: '10px',
+            fontSize: '12px',
+          }}
+        >
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 'var(--qa-radius-sm)',
+              backgroundColor: 'var(--qa-bg-elevated)',
+              border: '1px solid var(--qa-border-subtle)',
+            }}
+          >
+            <div style={{ fontWeight: 600, color: 'var(--qa-text-primary)' }}>
+              Default-Deny AST Policy
+            </div>
+            <div style={{ color: 'var(--qa-text-muted)', marginTop: '2px' }}>
+              Only approved SELECT / set operations pass SQLGlot validation.
+            </div>
+          </div>
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 'var(--qa-radius-sm)',
+              backgroundColor: 'var(--qa-bg-elevated)',
+              border: '1px solid var(--qa-border-subtle)',
+            }}
+          >
+            <div style={{ fontWeight: 600, color: 'var(--qa-text-primary)' }}>
+              Read-Only C Authorizer
+            </div>
+            <div style={{ color: 'var(--qa-text-muted)', marginTop: '2px' }}>
+              SQLite URI ?mode=ro with query_only pragma and table allowlist.
+            </div>
+          </div>
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 'var(--qa-radius-sm)',
+              backgroundColor: 'var(--qa-bg-elevated)',
+              border: '1px solid var(--qa-border-subtle)',
+            }}
+          >
+            <div style={{ fontWeight: 600, color: 'var(--qa-text-primary)' }}>
+              Strict Runtime Ceilings
+            </div>
+            <div style={{ color: 'var(--qa-text-muted)', marginTop: '2px' }}>
+              2.5s opcode deadline, 4.0s process cap, 5,000-row / 1 MiB limit.
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

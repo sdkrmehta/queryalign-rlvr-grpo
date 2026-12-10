@@ -149,3 +149,5 @@ export type ActivePage =
   | 'schema-explorer'
   | 'benchmarks'
   | 'settings';
+
+export type BackendConnectionStatus = 'connected' | 'auth_required' | 'offline';

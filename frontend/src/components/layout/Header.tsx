@@ -1,34 +1,60 @@
 import React from 'react';
-import { Moon, Sun, Activity, Menu } from 'lucide-react';
-import { ActivePage } from '../../types';
+import { KeyRound, Lock, Menu, Search } from 'lucide-react';
+import { ActivePage, BackendConnectionStatus } from '../../types';
 
 interface HeaderProps {
   activePage: ActivePage;
-  theme: 'dark' | 'light';
-  setTheme: (t: 'dark' | 'light') => void;
-  isBackendOnline: boolean;
+  connectionStatus: BackendConnectionStatus;
   selectedDatabase: string;
   onOpenSettings?: () => void;
   onOpenMobileMenu?: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 const PAGE_TITLES: Record<ActivePage, string> = {
   workspace: 'Workspace',
-  'schema-explorer': 'Schema',
-  history: 'History',
+  'schema-explorer': 'Schema Explorer',
+  history: 'Query History',
   benchmarks: 'Benchmarks',
   settings: 'Settings',
 };
 
 export const Header: React.FC<HeaderProps> = ({
   activePage,
-  theme,
-  setTheme,
-  isBackendOnline,
+  connectionStatus,
   selectedDatabase,
   onOpenSettings,
   onOpenMobileMenu,
+  onOpenCommandPalette,
 }) => {
+  const statusMeta =
+    connectionStatus === 'connected'
+      ? {
+          label: 'API Connected',
+          title: 'FastAPI serving backend connected and authenticated. Click to manage settings.',
+          dotClass: 'is-online is-pulsing',
+          color: 'var(--qa-text-secondary)',
+          borderColor: 'var(--qa-border)',
+          backgroundColor: 'var(--qa-bg-elevated)',
+        }
+      : connectionStatus === 'auth_required'
+      ? {
+          label: 'Auth Required',
+          title: 'Backend is reachable, but API Auth Token is required (HTTP 401). Click to set token in Settings.',
+          dotClass: 'is-offline',
+          color: 'var(--qa-warning)',
+          borderColor: 'var(--qa-warning-border)',
+          backgroundColor: 'var(--qa-warning-bg)',
+        }
+      : {
+          label: 'API Offline',
+          title: 'FastAPI backend unreachable. Click to configure Backend URL in Settings.',
+          dotClass: 'is-offline',
+          color: 'var(--qa-text-secondary)',
+          borderColor: 'var(--qa-border)',
+          backgroundColor: 'var(--qa-bg-elevated)',
+        };
+
   return (
     <header className="qa-header">
       <div className="qa-header-left">
@@ -40,50 +66,66 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Open navigation menu"
             title="Open Navigation Menu"
           >
-            <Menu size={20} />
+            <Menu size={18} />
           </button>
         )}
 
         <div className="qa-header-breadcrumb">
-          <span className="qa-header-title">
-            {PAGE_TITLES[activePage]}
+          <span className="qa-header-title">{PAGE_TITLES[activePage]}</span>
+          <span
+            className="qa-header-separator"
+            style={{ color: 'var(--qa-text-muted)', fontSize: '13px' }}
+          >
+            /
           </span>
-          <span className="qa-header-separator" style={{ color: 'var(--qa-text-muted)' }}>/</span>
-          <span className="qa-header-db-pill" title={`${selectedDatabase}.sqlite (read-only sandbox)`}>
-            {selectedDatabase}.sqlite
+          <span
+            className="qa-header-db-pill"
+            title={`${selectedDatabase}.sqlite (read-only sandbox)`}
+          >
+            <Lock size={11} color="var(--qa-success)" style={{ flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {selectedDatabase}.sqlite
+            </span>
           </span>
         </div>
       </div>
 
       <div className="qa-header-right">
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="qa-header-cmd-btn"
+            title="Search commands, databases, and prompts (Ctrl+K / Cmd+K)"
+            aria-label="Open Command Palette"
+          >
+            <Search size={13} color="var(--qa-text-muted)" />
+            <span className="qa-header-cmd-label">Search...</span>
+            <span className="qa-kbd qa-header-cmd-kbd">⌘K</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onOpenSettings}
           className="qa-header-api-btn"
-          title={
-            isBackendOnline
-              ? 'FastAPI serving backend connected. Click to manage settings.'
-              : 'Backend unreachable. Click to configure Backend URL in Settings.'
-          }
+          title={statusMeta.title}
           style={{
-            border: `1px solid ${isBackendOnline ? 'var(--qa-success-border)' : 'var(--qa-warning-border)'}`,
-            backgroundColor: isBackendOnline ? 'var(--qa-success-bg)' : 'var(--qa-warning-bg)',
-            color: isBackendOnline ? 'var(--qa-success)' : 'var(--qa-warning)',
             cursor: onOpenSettings ? 'pointer' : 'default',
+            color: statusMeta.color,
+            borderColor: statusMeta.borderColor,
+            backgroundColor: statusMeta.backgroundColor,
           }}
         >
-          <Activity size={14} />
-          <span>{isBackendOnline ? 'API Connected' : 'API Offline'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="qa-btn-ghost qa-header-theme-btn"
-          title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Theme`}
-          aria-label={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Theme`}
-        >
-          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          {connectionStatus === 'auth_required' ? (
+            <KeyRound size={12.5} color="var(--qa-warning)" />
+          ) : (
+            <span
+              className={`qa-status-dot ${statusMeta.dotClass}`}
+              aria-hidden="true"
+            />
+          )}
+          <span>{statusMeta.label}</span>
         </button>
       </div>
     </header>

@@ -2,7 +2,6 @@ import { InferenceMode, QueryHistoryItem } from '../types';
 
 const STORAGE_KEYS = {
   HISTORY: 'queryalign_query_history_v1',
-  THEME: 'queryalign_theme_preference',
   DEFAULT_MODE: 'queryalign_default_mode',
   API_BASE_URL: 'queryalign_api_base_url',
   API_AUTH_TOKEN: 'queryalign_api_auth_token',
@@ -123,17 +122,6 @@ export function deleteHistoryItem(id: string): QueryHistoryItem[] {
 
 export function clearHistory(): void {
   localStorage.removeItem(STORAGE_KEYS.HISTORY);
-}
-
-export function getStoredTheme(): 'dark' | 'light' {
-  const saved = localStorage.getItem(STORAGE_KEYS.THEME);
-  if (saved === 'light' || saved === 'dark') return saved;
-  return 'dark'; // Dark theme is default for QueryAlign
-}
-
-export function setStoredTheme(theme: 'dark' | 'light'): void {
-  localStorage.setItem(STORAGE_KEYS.THEME, theme);
-  document.documentElement.setAttribute('data-theme', theme);
 }
 
 export function getStoredMode(): InferenceMode {

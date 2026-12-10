@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ActivePage,
+  BackendConnectionStatus,
   DatabaseMetadata,
   InferenceMode,
   ModelChoice,
@@ -8,6 +9,7 @@ import {
 } from './types';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
+import { CommandPalette } from './components/common/CommandPalette';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { HistoryPage } from './pages/HistoryPage';
 import { BenchmarksPage } from './pages/BenchmarksPage';
@@ -23,20 +25,18 @@ import {
 import {
   getStoredHistory,
   getStoredMode,
-  getStoredTheme,
   saveHistoryItem,
-  setStoredTheme,
 } from './services/storage';
 
 export const App: React.FC = () => {
-  // Navigation & Theme State
+  // Navigation State
   const [activePage, setActivePage] = useState<ActivePage>('workspace');
-  const [theme, setThemeState] = useState<'dark' | 'light'>(() => getStoredTheme());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   // Backend & Database State
-  const [isBackendOnline, setIsBackendOnline] = useState<boolean>(false);
+  const [connectionStatus, setConnectionStatus] = useState<BackendConnectionStatus>('offline');
   const [apiConfigVersion, setApiConfigVersion] = useState<number>(0);
   const [databases, setDatabases] = useState<string[]>(['test_company']);
   const [selectedDatabase, setSelectedDatabase] = useState<string>('test_company');
@@ -57,64 +57,64 @@ export const App: React.FC = () => {
     setApiConfigVersion(v => v + 1);
   }, []);
 
-  // Apply theme to document element
-  const handleSetTheme = (newTheme: 'dark' | 'light') => {
-    setThemeState(newTheme);
-    setStoredTheme(newTheme);
-  };
-
+  // Global Command Palette shortcut (Cmd+K / Ctrl+K)
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
-  // Health Check Poller
-  const checkHealth = useCallback(async () => {
+  // Combined Health + Auth Check Poller
+  const syncBackendConnection = useCallback(async () => {
     try {
       await checkBackendHealth();
-      setIsBackendOnline(true);
     } catch {
-      setIsBackendOnline(false);
+      setConnectionStatus('offline');
+      return;
+    }
+
+    try {
+      const dbs = await fetchDatabases();
+      setConnectionStatus('connected');
+      if (dbs && dbs.length > 0) {
+        setDatabases(dbs);
+        setSelectedDatabase(prev => (dbs.includes(prev) ? prev : dbs[0]));
+      }
+      setError(prev => (prev && prev.includes('Unauthorized (HTTP 401)') ? null : prev));
+    } catch (err) {
+      if (err instanceof ApiError && err.statusCode === 401) {
+        setConnectionStatus('auth_required');
+        setError(err.message);
+        setSchemaMetadata(null);
+        setSchemaPromptText('');
+      } else {
+        setConnectionStatus('offline');
+      }
     }
   }, []);
 
   useEffect(() => {
-    checkHealth();
-    const interval = setInterval(checkHealth, 30000);
+    syncBackendConnection();
+    const interval = setInterval(syncBackendConnection, 30000);
     return () => clearInterval(interval);
-  }, [checkHealth, apiConfigVersion]);
+  }, [syncBackendConnection, apiConfigVersion]);
 
-  // Load Database List on Mount, when Backend comes online, or when API config changes
-  useEffect(() => {
-    let cancelled = false;
-    async function loadDatabases() {
-      try {
-        const dbs = await fetchDatabases();
-        if (cancelled) return;
-        if (dbs && dbs.length > 0) {
-          setDatabases(dbs);
-          setSelectedDatabase(prev => (dbs.includes(prev) ? prev : dbs[0]));
-        }
-        setError(prev => (prev && prev.includes('Unauthorized (HTTP 401)') ? null : prev));
-      } catch (err) {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.statusCode === 401) {
-          setError(err.message);
-        } else {
-          console.warn('Could not fetch databases list:', err);
-        }
-      }
-    }
-    loadDatabases();
-    return () => {
-      cancelled = true;
-    };
-  }, [isBackendOnline, apiConfigVersion]);
-
-  // Load Schema when selected database changes, backend reconnects, or API config changes
+  // Load Schema when selected database changes, connection becomes active, or API config changes
   useEffect(() => {
     let cancelled = false;
     async function loadSchema() {
-      if (!selectedDatabase) return;
+      if (!selectedDatabase || connectionStatus !== 'connected') {
+        if (connectionStatus !== 'connected') {
+          setSchemaMetadata(null);
+          setSchemaPromptText('');
+        }
+        return;
+      }
       try {
         const schemaRes = await fetchSchema(selectedDatabase);
         if (cancelled) return;
@@ -123,6 +123,7 @@ export const App: React.FC = () => {
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.statusCode === 401) {
+          setConnectionStatus('auth_required');
           setError(err.message);
         } else {
           console.warn(`Could not load schema for database "${selectedDatabase}":`, err);
@@ -135,7 +136,7 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedDatabase, isBackendOnline, apiConfigVersion]);
+  }, [selectedDatabase, connectionStatus, apiConfigVersion]);
 
   // Refresh history count badge
   const refreshHistoryBadge = useCallback(() => {
@@ -160,21 +161,29 @@ export const App: React.FC = () => {
         model_choice: modelChoice,
       });
 
+      setConnectionStatus('connected');
       setLastResponse(response);
       setEditedSql(response.sql || '');
 
-      // Persist to local storage history
       saveHistoryItem({
         databaseId: selectedDatabase,
         question: question.trim(),
         sql: response.sql || undefined,
-        status: (response.status as any) || 'success',
+        status: response.status || 'success',
         mode,
         rowCount: response.execution?.row_count,
-        latencyMs: response.latency_ms?.total || response.latency_ms?.execution || response.latency_ms?.sandbox,
+        latencyMs:
+          response.latency_ms?.total ||
+          response.latency_ms?.execution ||
+          response.latency_ms?.sandbox,
       });
       refreshHistoryBadge();
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.statusCode === 401) {
+        setConnectionStatus('auth_required');
+      } else if (!(err instanceof ApiError)) {
+        setConnectionStatus('offline');
+      }
       const message = err instanceof Error ? err.message : 'Unknown generation error occurred.';
       setError(message);
     } finally {
@@ -189,7 +198,6 @@ export const App: React.FC = () => {
     setError(null);
   };
 
-  // Cross-page navigation handlers
   const handleLoadQueryIntoWorkspace = (
     loadedQuestion: string,
     loadedDb: string,
@@ -212,9 +220,13 @@ export const App: React.FC = () => {
     setMobileMenuOpen(false);
   };
 
+  const openSettings = () => {
+    setActivePage('settings');
+    setMobileMenuOpen(false);
+  };
+
   return (
     <div className="qa-app-shell">
-      {/* Collapsible Left Sidebar / Mobile Slide-Over Drawer */}
       <Sidebar
         activePage={activePage}
         setActivePage={setActivePage}
@@ -223,25 +235,19 @@ export const App: React.FC = () => {
         mobileOpen={mobileMenuOpen}
         setMobileOpen={setMobileMenuOpen}
         historyCount={historyCount}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
 
-      {/* Main Layout Area */}
       <div className="qa-main-column">
-        {/* Top Sticky Header */}
         <Header
           activePage={activePage}
-          theme={theme}
-          setTheme={handleSetTheme}
-          isBackendOnline={isBackendOnline}
+          connectionStatus={connectionStatus}
           selectedDatabase={selectedDatabase}
-          onOpenSettings={() => {
-            setActivePage('settings');
-            setMobileMenuOpen(false);
-          }}
+          onOpenSettings={openSettings}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
 
-        {/* Page Content Container */}
         <main className="qa-main-content">
           {activePage === 'workspace' && (
             <WorkspacePage
@@ -263,6 +269,8 @@ export const App: React.FC = () => {
               editedSql={editedSql}
               setEditedSql={setEditedSql}
               error={error}
+              connectionStatus={connectionStatus}
+              onOpenSettings={openSettings}
               onOpenSchemaExplorer={() => {
                 setActivePage('schema-explorer');
                 setMobileMenuOpen(false);
@@ -292,8 +300,6 @@ export const App: React.FC = () => {
 
           {activePage === 'settings' && (
             <SettingsPage
-              theme={theme}
-              setTheme={handleSetTheme}
               defaultMode={mode}
               setDefaultMode={setMode}
               onRefreshHistoryBadge={refreshHistoryBadge}
@@ -302,6 +308,21 @@ export const App: React.FC = () => {
           )}
         </main>
       </div>
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        activePage={activePage}
+        setActivePage={setActivePage}
+        databases={databases}
+        selectedDatabase={selectedDatabase}
+        setSelectedDatabase={setSelectedDatabase}
+        mode={mode}
+        setMode={setMode}
+        modelChoice={modelChoice}
+        setModelChoice={setModelChoice}
+        onSelectSampleQuestion={q => setQuestion(q)}
+      />
     </div>
   );
 };

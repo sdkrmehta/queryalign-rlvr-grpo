@@ -22,20 +22,37 @@ export function getApiBase(): string {
   return getStoredApiBaseUrl() || BUILD_TIME_API_BASE;
 }
 
-function buildHeaders(includeJsonContentType = true): Record<string, string> {
+function buildHeaders(includeJsonContentType = true, includeAuth = true): Record<string, string> {
   const headers: Record<string, string> = {};
   if (includeJsonContentType) {
     headers['Content-Type'] = 'application/json';
   }
-  const token = getStoredApiToken();
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (includeAuth) {
+    const token = getStoredApiToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
   }
   const base = getApiBase();
   if (base.toLowerCase().includes('ngrok')) {
     headers['ngrok-skip-browser-warning'] = 'true';
   }
   return headers;
+}
+
+function formatUnreachableError(fallback: string): string {
+  const base = getApiBase();
+  if (base && typeof window !== 'undefined' && window.location?.origin) {
+    try {
+      const targetOrigin = new URL(base, window.location.origin).origin;
+      if (targetOrigin !== window.location.origin) {
+        return `${fallback} Check that the backend is running and allows "${window.location.origin}" in CORS_ORIGINS (or click Reset for Same-Origin).`;
+      }
+    } catch {
+      // Ignore URL parse error and fall back to base message.
+    }
+  }
+  return fallback;
 }
 
 async function parseErrorDetail(res: Response, fallback: string): Promise<string> {
@@ -67,15 +84,19 @@ export async function checkBackendHealth(): Promise<HealthResponse> {
   try {
     const res = await fetch(`${getApiBase()}/health`, {
       method: 'GET',
-      headers: buildHeaders(false),
+      headers: buildHeaders(false, false),
     });
     if (!res.ok) {
       throw new ApiError(res.status, `Health check returned HTTP ${res.status}`);
     }
-    return await res.json();
+    const data: HealthResponse = await res.json();
+    if (!data || data.status !== 'ok') {
+      throw new Error('Unexpected health probe response.');
+    }
+    return data;
   } catch (err: unknown) {
     if (err instanceof ApiError) throw err;
-    throw new Error('FastAPI serving backend is unreachable.');
+    throw new Error(formatUnreachableError('FastAPI serving backend is unreachable.'));
   }
 }
 
@@ -83,7 +104,7 @@ export async function checkBackendReady(): Promise<ReadyResponse> {
   try {
     const res = await fetch(`${getApiBase()}/ready`, {
       method: 'GET',
-      headers: buildHeaders(false),
+      headers: buildHeaders(false, false),
     });
     if (!res.ok && res.status !== 503) {
       throw new ApiError(res.status, `Readiness probe returned HTTP ${res.status}`);
@@ -91,7 +112,7 @@ export async function checkBackendReady(): Promise<ReadyResponse> {
     return await res.json();
   } catch (err: unknown) {
     if (err instanceof ApiError) throw err;
-    throw new Error('FastAPI readiness probe is unreachable.');
+    throw new Error(formatUnreachableError('FastAPI readiness probe is unreachable.'));
   }
 }
 
@@ -109,7 +130,7 @@ export async function fetchDatabases(): Promise<string[]> {
     return data.databases || [];
   } catch (err: unknown) {
     if (err instanceof ApiError) throw err;
-    throw new Error('Unable to fetch approved database registry from backend.');
+    throw new Error(formatUnreachableError('Unable to fetch approved database registry from backend.'));
   }
 }
 

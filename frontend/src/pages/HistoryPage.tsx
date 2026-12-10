@@ -1,25 +1,28 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Database,
+  Download,
   History,
+  Play,
   Search,
   Star,
   Trash2,
-  Play,
-  Copy,
-  Check,
-  Download,
-  Clock,
-  Database,
-  CheckCircle,
+  X,
   XCircle,
 } from 'lucide-react';
-import { QueryHistoryItem, InferenceMode } from '../types';
+import { InferenceMode, QueryHistoryItem } from '../types';
 import {
+  clearHistory,
+  deleteHistoryItem,
   getStoredHistory,
   toggleFavoriteHistoryItem,
-  deleteHistoryItem,
-  clearHistory,
 } from '../services/storage';
+import { SqlCodeTokens } from '../components/common/SqlCodeTokens';
 
 interface HistoryPageProps {
   onLoadQueryIntoWorkspace: (question: string, databaseId: string, mode: InferenceMode) => void;
@@ -36,15 +39,14 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
-  // Distinct databases present in history
   const uniqueDatabases = useMemo(() => {
     const set = new Set<string>();
     historyItems.forEach(i => set.add(i.databaseId));
     return Array.from(set);
   }, [historyItems]);
 
-  // Filtered Items
   const filteredItems = useMemo(() => {
     return historyItems.filter(item => {
       if (onlyFavorites && !item.isFavorite) return false;
@@ -71,12 +73,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
     onRefreshHistoryBadge();
   };
 
-  const handleClearAll = () => {
-    if (window.confirm('Are you sure you want to delete all stored query history? This cannot be undone.')) {
-      clearHistory();
-      setHistoryItems([]);
-      onRefreshHistoryBadge();
-    }
+  const handleConfirmClearAll = () => {
+    clearHistory();
+    setHistoryItems([]);
+    setConfirmClearAll(false);
+    onRefreshHistoryBadge();
   };
 
   const handleCopySql = (id: string, sql?: string) => {
@@ -108,309 +109,364 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
     <div className="qa-page-container" style={{ maxWidth: '1200px' }}>
-      {/* Header and Controls */}
-      <div
-        className="qa-section-card"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-          padding: '1.1rem 1.25rem',
-        }}
-      >
-        <div className="qa-flex-between-wrap" style={{ gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-            <History size={20} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
-            <h1 style={{ fontSize: '18px', fontWeight: 800 }}>Query History</h1>
-            <span style={{ fontSize: '12px', color: 'var(--qa-text-muted)' }}>
-              ({historyItems.length})
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={filteredItems.length === 0}
-              className="qa-btn-ghost qa-touch-target"
-              style={{ fontSize: '12px', gap: '6px' }}
-            >
-              <Download size={14} />
-              <span>Export CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleClearAll}
-              disabled={historyItems.length === 0}
-              className="qa-btn-ghost qa-touch-target"
-              style={{ fontSize: '12px', gap: '6px', color: 'var(--qa-danger)' }}
-            >
-              <Trash2 size={14} />
-              <span>Clear All</span>
-            </button>
-          </div>
+      {/* Page Hero */}
+      <div className="qa-page-hero">
+        <div style={{ minWidth: 0 }}>
+          <h1 className="qa-page-title">Query History</h1>
+          <p className="qa-page-subtitle qa-tabular">
+            {historyItems.length} saved {historyItems.length === 1 ? 'execution' : 'executions'} stored locally in your browser.
+          </p>
         </div>
 
-        {/* Filter Toolbar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 0 }}>
-            <Search
-              size={14}
-              style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--qa-text-muted)' }}
-            />
-            <input
-              type="text"
-              placeholder="Search questions or SQL..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              className="qa-input"
-              style={{ paddingLeft: '32px', height: '34px', fontSize: '12px' }}
-            />
-          </div>
-
-          <select
-            value={selectedDb}
-            onChange={e => setSelectedDb(e.target.value)}
-            className="qa-select"
-            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '180px', height: '34px', fontSize: '12px' }}
-          >
-            <option value="all">All Databases</option>
-            {uniqueDatabases.map(db => (
-              <option key={db} value={db}>
-                {db}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={selectedStatus}
-            onChange={e => setSelectedStatus(e.target.value)}
-            className="qa-select"
-            style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '170px', height: '34px', fontSize: '12px' }}
-          >
-            <option value="all">All Statuses</option>
-            <option value="success">Success</option>
-            <option value="format_error">Format Error</option>
-            <option value="ast_rejected">AST Rejected</option>
-            <option value="error">Error</option>
-          </select>
-
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <button
             type="button"
-            onClick={() => setOnlyFavorites(!onlyFavorites)}
-            className="qa-btn-ghost qa-touch-target"
-            style={{
-              height: '34px',
-              fontSize: '12px',
-              backgroundColor: onlyFavorites ? 'rgba(234, 179, 8, 0.15)' : 'transparent',
-              color: onlyFavorites ? '#EAB308' : 'var(--qa-text-muted)',
-              border: onlyFavorites ? '1px solid rgba(234, 179, 8, 0.4)' : '1px solid var(--qa-border)',
-            }}
+            onClick={handleExportCsv}
+            disabled={filteredItems.length === 0}
+            className="qa-btn-secondary"
           >
-            <Star size={14} fill={onlyFavorites ? '#EAB308' : 'none'} />
-            <span>Favorites</span>
+            <Download size={13.5} />
+            <span>Export CSV</span>
           </button>
+
+          {confirmClearAll ? (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={handleConfirmClearAll}
+                className="qa-btn-secondary"
+                style={{
+                  color: 'var(--qa-error)',
+                  borderColor: 'var(--qa-error-border)',
+                  backgroundColor: 'var(--qa-error-bg)',
+                }}
+              >
+                <Trash2 size={13.5} />
+                <span>Confirm Clear</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClearAll(false)}
+                className="qa-btn-ghost"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClearAll(true)}
+              disabled={historyItems.length === 0}
+              className="qa-btn-ghost"
+              style={{ color: 'var(--qa-error)' }}
+            >
+              <Trash2 size={13.5} />
+              <span>Clear All</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* History Items List */}
+      {/* Filter Toolbar */}
+      <div
+        className="qa-surface"
+        style={{
+          padding: '12px 14px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 0 }}>
+          <Search
+            size={14}
+            style={{
+              position: 'absolute',
+              left: '10px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--qa-text-muted)',
+              pointerEvents: 'none',
+            }}
+          />
+          <input
+            type="text"
+            aria-label="Search history questions or SQL"
+            placeholder="Search questions or generated SQL..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            className="qa-input"
+            style={{ padding: '6px 28px 6px 32px', height: '34px', fontSize: '12.5px' }}
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              aria-label="Clear search"
+              style={{
+                position: 'absolute',
+                right: '7px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--qa-text-muted)',
+                padding: '2px',
+              }}
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+
+        <select
+          aria-label="Filter by database"
+          value={selectedDb}
+          onChange={e => setSelectedDb(e.target.value)}
+          className="qa-select"
+          style={{ flex: '1 1 135px', maxWidth: '190px', height: '34px', fontSize: '12.5px' }}
+        >
+          <option value="all">All Databases</option>
+          {uniqueDatabases.map(db => (
+            <option key={db} value={db}>
+              {db}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filter by status"
+          value={selectedStatus}
+          onChange={e => setSelectedStatus(e.target.value)}
+          className="qa-select"
+          style={{ flex: '1 1 135px', maxWidth: '180px', height: '34px', fontSize: '12.5px' }}
+        >
+          <option value="all">All Statuses</option>
+          <option value="success">Success</option>
+          <option value="abstained">Abstained</option>
+          <option value="format_error">Format Error</option>
+          <option value="ast_rejected">AST Rejected</option>
+          <option value="execution_error">Execution Error</option>
+          <option value="truncated">Truncated</option>
+        </select>
+
+        <button
+          type="button"
+          onClick={() => setOnlyFavorites(!onlyFavorites)}
+          aria-pressed={onlyFavorites}
+          className="qa-btn-secondary"
+          style={{
+            height: '34px',
+            fontSize: '12.5px',
+            backgroundColor: onlyFavorites ? 'var(--qa-warning-bg)' : undefined,
+            color: onlyFavorites ? 'var(--qa-warning)' : 'var(--qa-text-secondary)',
+            borderColor: onlyFavorites ? 'var(--qa-warning-border)' : undefined,
+          }}
+        >
+          <Star size={13.5} fill={onlyFavorites ? 'currentColor' : 'none'} />
+          <span>Favorites</span>
+        </button>
+      </div>
+
+      {/* History List */}
       {filteredItems.length === 0 ? (
         <div
+          className="qa-surface"
           style={{
-            padding: '3rem 1rem',
+            padding: '3.25rem 1.5rem',
             textAlign: 'center',
-            backgroundColor: 'var(--qa-bg-card)',
-            border: '1px solid var(--qa-border)',
-            borderRadius: 'var(--qa-radius-md)',
             color: 'var(--qa-text-muted)',
           }}
         >
-          <History size={40} style={{ margin: '0 auto 12px', opacity: 0.4 }} />
+          <History size={34} style={{ margin: '0 auto 12px', opacity: 0.45 }} />
           <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>
-            No query history found
+            No matching query history
           </div>
-          <div style={{ fontSize: '13px', marginTop: '4px' }}>
+          <p style={{ fontSize: '13px', marginTop: '4px' }}>
             {historyItems.length === 0
-              ? 'Execute questions in the Query Workspace to build up your execution log.'
-              : 'No queries match your current filter settings.'}
-          </div>
+              ? 'Run questions in the Workspace to build a searchable execution log.'
+              : 'Adjust or clear your active filters to view previous queries.'}
+          </p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {filteredItems.map(item => {
             const isSuccess = item.status === 'success';
+            const isWarning = item.status === 'abstained' || item.status === 'truncated';
             const isCopied = copiedId === item.id;
 
             return (
-              <div
+              <article
                 key={item.id}
+                className="qa-surface"
                 style={{
-                  backgroundColor: 'var(--qa-bg-card)',
-                  border: '1px solid var(--qa-border)',
-                  borderRadius: 'var(--qa-radius-md)',
-                  padding: '1rem',
+                  padding: '16px 18px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '10px',
-                  transition: 'border-color 0.15s ease',
-                  minWidth: 0,
+                  gap: '12px',
                 }}
               >
-                {/* Meta Row */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                {/* Top Metadata + Actions */}
+                <div className="qa-flex-between-wrap">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    {/* Status Badge */}
                     <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                        backgroundColor: isSuccess ? 'var(--qa-success-bg)' : 'var(--qa-danger-bg)',
-                        color: isSuccess ? 'var(--qa-success)' : 'var(--qa-danger)',
-                        border: `1px solid ${isSuccess ? 'var(--qa-success-border)' : 'var(--qa-danger-border)'}`,
-                        textTransform: 'uppercase',
-                      }}
+                      className={`qa-badge ${
+                        isSuccess
+                          ? 'qa-badge-success'
+                          : isWarning
+                          ? 'qa-badge-warning'
+                          : 'qa-badge-error'
+                      }`}
                     >
-                      {isSuccess ? <CheckCircle size={12} /> : <XCircle size={12} />}
-                      {item.status.replace('_', ' ')}
+                      {isSuccess ? (
+                        <CheckCircle2 size={11.5} />
+                      ) : isWarning ? (
+                        <AlertTriangle size={11.5} />
+                      ) : (
+                        <XCircle size={11.5} />
+                      )}
+                      <span>{item.status.replace(/_/g, ' ')}</span>
                     </span>
 
-                    {/* Database Badge */}
                     <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '11px',
-                        fontFamily: 'var(--qa-font-mono)',
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                        backgroundColor: 'var(--qa-bg-elevated)',
-                        color: 'var(--qa-text-secondary)',
-                        border: '1px solid var(--qa-border)',
-                      }}
+                      className="qa-badge qa-badge-neutral"
+                      style={{ fontFamily: 'var(--qa-font-mono)' }}
                     >
-                      <Database size={12} />
-                      {item.databaseId}
+                      <Database size={11} />
+                      <span>{item.databaseId}</span>
                     </span>
 
-                    {/* Mode Badge */}
                     <span
-                      style={{
-                        fontSize: '11px',
-                        fontFamily: 'var(--qa-font-mono)',
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                        backgroundColor: 'var(--qa-accent-subtle)',
-                        color: 'var(--qa-accent)',
-                        border: '1px solid rgba(129, 150, 255, 0.25)',
-                      }}
+                      className="qa-badge qa-badge-primary"
+                      style={{ fontFamily: 'var(--qa-font-mono)' }}
                     >
                       {item.mode === 'majority8' ? 'Majority@8' : 'Greedy'}
                     </span>
 
-                    {/* Timestamp */}
                     <span
+                      className="qa-tabular"
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '4px',
-                        fontSize: '11px',
+                        fontSize: '11.5px',
                         color: 'var(--qa-text-muted)',
                       }}
                     >
-                      <Clock size={12} />
-                      {new Date(item.timestamp).toLocaleString()}
+                      <Clock size={11.5} />
+                      <span>{new Date(item.timestamp).toLocaleString()}</span>
                     </span>
 
-                    {/* Row Count / Latency */}
                     {item.rowCount !== undefined && (
-                      <span style={{ fontSize: '11px', color: 'var(--qa-text-muted)', fontFamily: 'var(--qa-font-mono)' }}>
-                        • {item.rowCount} row(s)
+                      <span
+                        className="qa-tabular"
+                        style={{
+                          fontSize: '11.5px',
+                          fontFamily: 'var(--qa-font-mono)',
+                          color: 'var(--qa-text-muted)',
+                        }}
+                      >
+                        · {item.rowCount} {item.rowCount === 1 ? 'row' : 'rows'}
                       </span>
                     )}
+
                     {item.latencyMs !== undefined && (
-                      <span style={{ fontSize: '11px', color: 'var(--qa-text-muted)', fontFamily: 'var(--qa-font-mono)' }}>
-                        • {item.latencyMs.toFixed(1)} ms
+                      <span
+                        className="qa-tabular"
+                        style={{
+                          fontSize: '11.5px',
+                          fontFamily: 'var(--qa-font-mono)',
+                          color: 'var(--qa-text-muted)',
+                        }}
+                      >
+                        · {item.latencyMs.toFixed(0)} ms
                       </span>
                     )}
                   </div>
 
-                  {/* Actions */}
-                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                  {/* Card Actions */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       onClick={() => handleToggleFavorite(item.id)}
                       className="qa-btn-ghost qa-touch-icon"
-                      style={{ padding: '4px', color: item.isFavorite ? '#EAB308' : 'var(--qa-text-muted)' }}
+                      aria-label={item.isFavorite ? 'Remove favorite' : 'Mark as favorite'}
                       title={item.isFavorite ? 'Remove Favorite' : 'Mark as Favorite'}
+                      style={{
+                        padding: '6px',
+                        color: item.isFavorite ? 'var(--qa-warning)' : 'var(--qa-text-muted)',
+                      }}
                     >
-                      <Star size={15} fill={item.isFavorite ? '#EAB308' : 'none'} />
+                      <Star size={14.5} fill={item.isFavorite ? 'currentColor' : 'none'} />
                     </button>
+
                     <button
                       type="button"
                       onClick={() => handleCopySql(item.id, item.sql)}
                       disabled={!item.sql}
                       className="qa-btn-ghost qa-touch-icon"
-                      style={{ padding: '4px' }}
+                      aria-label="Copy SQL"
                       title="Copy SQL to Clipboard"
+                      style={{ padding: '6px' }}
                     >
-                      {isCopied ? <Check size={15} color="var(--qa-success)" /> : <Copy size={15} />}
+                      {isCopied ? (
+                        <Check size={14.5} color="var(--qa-success)" />
+                      ) : (
+                        <Copy size={14.5} />
+                      )}
                     </button>
+
                     <button
                       type="button"
-                      onClick={() => onLoadQueryIntoWorkspace(item.question, item.databaseId, item.mode)}
+                      onClick={() =>
+                        onLoadQueryIntoWorkspace(item.question, item.databaseId, item.mode)
+                      }
                       className="qa-btn-primary qa-touch-target"
-                      style={{ padding: '4px 10px', fontSize: '11px', gap: '4px' }}
-                      title="Load into Query Workspace"
+                      style={{ padding: '5px 11px', fontSize: '11.5px' }}
                     >
-                      <Play size={12} fill="currentColor" />
-                      <span>Run in Workspace</span>
+                      <Play size={11.5} fill="currentColor" />
+                      <span>Load in Workspace</span>
                     </button>
+
                     <button
                       type="button"
                       onClick={() => handleDeleteItem(item.id)}
                       className="qa-btn-ghost qa-touch-icon"
-                      style={{ padding: '4px', color: 'var(--qa-danger)' }}
+                      aria-label="Delete history entry"
                       title="Delete from History"
+                      style={{ padding: '6px', color: 'var(--qa-error)' }}
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={14.5} />
                     </button>
                   </div>
                 </div>
 
                 {/* Natural Language Question */}
-                <div className="qa-wrap-anywhere" style={{ fontSize: '14px', fontWeight: 600, color: 'var(--qa-text-primary)' }}>
+                <div
+                  className="qa-wrap-anywhere"
+                  style={{
+                    fontSize: '14.5px',
+                    fontWeight: 600,
+                    color: 'var(--qa-text-primary)',
+                    lineHeight: 1.4,
+                  }}
+                >
                   {item.question}
                 </div>
 
-                {/* SQL Code Block */}
+                {/* Syntax-Highlighted SQL Preview */}
                 {item.sql && (
-                  <pre
-                    style={{
-                      margin: 0,
-                      padding: '10px 12px',
-                      backgroundColor: 'var(--qa-bg-primary)',
-                      border: '1px solid var(--qa-border)',
-                      borderRadius: 'var(--qa-radius-sm)',
-                      fontSize: '12px',
-                      fontFamily: 'var(--qa-font-mono)',
-                      color: 'var(--qa-accent)',
-                      overflowX: 'auto',
-                    }}
-                  >
-                    <code>{item.sql}</code>
+                  <pre className="qa-sql-code-block">
+                    <code>
+                      <SqlCodeTokens sql={item.sql} />
+                    </code>
                   </pre>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>

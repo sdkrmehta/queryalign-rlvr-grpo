@@ -1,18 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Copy, Check, Download, Wand2, Terminal } from 'lucide-react';
+import { Check, Copy, Download, RotateCcw, Terminal, Wand2 } from 'lucide-react';
+import { SqlCodeTokens } from '../common/SqlCodeTokens';
+import { formatSqlText } from '../../utils/sqlSyntax';
 
 interface SqlEditorProps {
   value: string;
+  originalSql?: string | null;
   onChange?: (val: string) => void;
   readOnly?: boolean;
   statusBadge?: React.ReactNode;
+  adapterSha256?: string | null;
 }
 
 export const SqlEditor: React.FC<SqlEditorProps> = ({
   value,
+  originalSql,
   onChange,
   readOnly = false,
   statusBadge,
+  adapterSha256,
 }) => {
   const [copied, setCopied] = useState(false);
   const [internalValue, setInternalValue] = useState(value);
@@ -22,13 +28,15 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
     setInternalValue(value);
   }, [value]);
 
+  const isModified =
+    Boolean(originalSql) && internalValue.trim() !== (originalSql || '').trim();
+
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(internalValue);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback
       const ta = document.createElement('textarea');
       ta.value = internalValue;
       document.body.appendChild(ta);
@@ -36,7 +44,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
       document.execCommand('copy');
       document.body.removeChild(ta);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 1800);
     }
   };
 
@@ -45,75 +53,104 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `query_${Date.now()}.sql`;
+    a.download = `queryalign_${Date.now()}.sql`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   const handleFormat = () => {
-    // Client-side SQL format cleaner (standardize keywords to uppercase and tidy indentation)
-    const keywords = [
-      'SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'NOT', 'IN', 'LIKE', 'BETWEEN',
-      'JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN', 'OUTER JOIN', 'ON',
-      'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'OFFSET', 'UNION', 'ALL',
-      'AS', 'DISTINCT', 'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'IS', 'NULL', 'DESC', 'ASC'
-    ];
-
-    let formatted = internalValue;
-    // Normalize keywords
-    keywords.forEach(kw => {
-      const regex = new RegExp(`\\b${kw}\\b`, 'gi');
-      formatted = formatted.replace(regex, kw);
-    });
-
+    const formatted = formatSqlText(internalValue);
     setInternalValue(formatted);
     onChange?.(formatted);
+  };
+
+  const handleReset = () => {
+    if (!originalSql) return;
+    setInternalValue(originalSql);
+    onChange?.(originalSql);
   };
 
   const lines = internalValue.split('\n');
 
   return (
-    <div
-      style={{
-        border: '1px solid var(--qa-border)',
-        borderRadius: 'var(--qa-radius-md)',
-        backgroundColor: 'var(--qa-bg-card)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column',
-        minWidth: 0,
-      }}
+    <section
+      aria-label="Generated SQL Editor"
+      className="qa-surface"
+      style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
     >
-      {/* Editor Header / Toolbar */}
+      {/* Editor Toolbar */}
       <div
         className="qa-flex-between-wrap"
         style={{
-          padding: '8px 14px',
+          padding: '10px 14px',
           backgroundColor: 'var(--qa-bg-elevated)',
           borderBottom: '1px solid var(--qa-border)',
-          fontSize: '12px',
           gap: '8px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', minWidth: 0 }}>
-          <Terminal size={14} color="var(--qa-accent)" style={{ flexShrink: 0 }} />
-          <span style={{ fontWeight: 600, color: 'var(--qa-text-primary)' }}>
-            Generated SQL
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px',
+            minWidth: 0,
+          }}
+        >
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '7px',
+              fontSize: '13px',
+              fontWeight: 600,
+              color: 'var(--qa-text-primary)',
+            }}
+          >
+            <Terminal size={14} color="var(--qa-accent-ink)" style={{ flexShrink: 0 }} />
+            <span>Generated SQL</span>
+          </div>
+
+          <span
+            className="qa-badge qa-badge-neutral"
+            style={{ fontFamily: 'var(--qa-font-mono)', fontSize: '10.5px' }}
+          >
+            SQLite
           </span>
+
           {statusBadge}
+
+          {isModified && (
+            <span className="qa-badge qa-badge-warning" style={{ fontSize: '10.5px' }}>
+              Edited locally
+            </span>
+          )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+          {!readOnly && isModified && (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="qa-btn-ghost qa-touch-target"
+              title="Reset to model output"
+              style={{ fontSize: '11.5px', padding: '5px 8px' }}
+            >
+              <RotateCcw size={12.5} />
+              <span>Reset</span>
+            </button>
+          )}
+
           {!readOnly && (
             <button
               type="button"
               onClick={handleFormat}
               className="qa-btn-ghost qa-touch-target"
-              title="Format SQL Keywords"
-              style={{ fontSize: '11px', padding: '4px 8px' }}
+              title="Format SQL keywords and clauses"
+              style={{ fontSize: '11.5px', padding: '5px 8px' }}
             >
-              <Wand2 size={13} />
-              Format
+              <Wand2 size={12.5} />
+              <span>Format</span>
             </button>
           )}
 
@@ -122,17 +159,17 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             onClick={handleCopy}
             className="qa-btn-ghost qa-touch-target"
             title="Copy SQL to Clipboard"
-            style={{ fontSize: '11px', padding: '4px 8px' }}
+            style={{ fontSize: '11.5px', padding: '5px 8px' }}
           >
             {copied ? (
               <>
-                <Check size={13} color="var(--qa-success)" />
+                <Check size={12.5} color="var(--qa-success)" />
                 <span style={{ color: 'var(--qa-success)' }}>Copied</span>
               </>
             ) : (
               <>
-                <Copy size={13} />
-                Copy
+                <Copy size={12.5} />
+                <span>Copy</span>
               </>
             )}
           </button>
@@ -141,62 +178,70 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             type="button"
             onClick={handleDownload}
             className="qa-btn-ghost qa-touch-target"
-            title="Download SQL File (.sql)"
-            style={{ fontSize: '11px', padding: '4px 8px' }}
+            title="Export .sql file"
+            style={{ fontSize: '11.5px', padding: '5px 8px' }}
           >
-            <Download size={13} />
-            Export
+            <Download size={12.5} />
+            <span>Export</span>
           </button>
         </div>
       </div>
 
-      {/* Editor Content with Line Numbers & Input */}
-      <div style={{ display: 'flex', minHeight: '108px', position: 'relative' }}>
-        <div
-          style={{
-            userSelect: 'none',
-            backgroundColor: 'var(--qa-bg-elevated)',
-            color: 'var(--qa-text-muted)',
-            fontFamily: 'var(--qa-font-mono)',
-            fontSize: '13px',
-            lineHeight: '1.6',
-            padding: '12px 10px',
-            textAlign: 'right',
-            borderRight: '1px solid var(--qa-border)',
-            minWidth: '40px',
-          }}
-        >
+      {/* Synchronized Syntax-Highlighted Code Stage */}
+      <div className="qa-sql-editor-surface">
+        <div className="qa-sql-gutter" aria-hidden="true">
           {lines.map((_, i) => (
             <div key={i}>{i + 1}</div>
           ))}
         </div>
 
-        <textarea
-          ref={textareaRef}
-          value={internalValue}
-          readOnly={readOnly}
-          onChange={e => {
-            setInternalValue(e.target.value);
-            onChange?.(e.target.value);
-          }}
-          spellCheck={false}
-          style={{
-            flex: 1,
-            backgroundColor: 'transparent',
-            color: 'var(--qa-text-primary)',
-            fontFamily: 'var(--qa-font-mono)',
-            fontSize: '13px',
-            lineHeight: '1.6',
-            padding: '12px 14px',
-            border: 'none',
-            outline: 'none',
-            resize: 'vertical',
-            width: '100%',
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-          }}
-        />
+        <div className="qa-sql-code-stage">
+          <pre className="qa-sql-highlight-layer" aria-hidden="true">
+            <SqlCodeTokens sql={internalValue} trailingSpaceForCaret />
+          </pre>
+
+          <textarea
+            ref={textareaRef}
+            value={internalValue}
+            readOnly={readOnly}
+            aria-label="Generated SQL Query"
+            onChange={e => {
+              setInternalValue(e.target.value);
+              onChange?.(e.target.value);
+            }}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            className="qa-sql-textarea"
+          />
+        </div>
       </div>
-    </div>
+
+      {/* Subtle Telemetry Footer */}
+      <div
+        className="qa-flex-between-wrap"
+        style={{
+          padding: '7px 14px',
+          backgroundColor: 'var(--qa-bg-elevated)',
+          borderTop: '1px solid var(--qa-border-subtle)',
+          fontSize: '11px',
+          fontFamily: 'var(--qa-font-mono)',
+          color: 'var(--qa-text-muted)',
+        }}
+      >
+        <span className="qa-tabular">
+          {lines.length} {lines.length === 1 ? 'line' : 'lines'} · {internalValue.length} chars
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+          {adapterSha256 && (
+            <span title={`Adapter SHA-256: ${adapterSha256}`}>
+              Adapter {adapterSha256.slice(0, 8)}
+            </span>
+          )}
+          <span>SELECT-only AST Guard</span>
+        </span>
+      </div>
+    </section>
   );
 };

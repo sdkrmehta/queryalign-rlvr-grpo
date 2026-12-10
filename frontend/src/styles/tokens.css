@@ -1,128 +1,96 @@
 /* ==========================================================================
-   QueryAlign Design Tokens — Enterprise Developer Tool System
-   Inspired by AI2SQL, SQLAI, Text2SQL.ai, Chat2DB, BlazeSQL
+   QueryAlign Design System Tokens — Light Studio System (#A2D2FF Accent)
    ========================================================================== */
 
-:root,
-[data-theme='dark'] {
-  /* Surface Colors */
-  --qa-bg-app: #0B0F14;
-  --qa-bg-sidebar: #10151D;
-  --qa-bg-card: #141C27;
-  --qa-bg-elevated: #1B2532;
-  --qa-bg-input: #101722;
-  --qa-bg-subtle: #182230;
+:root {
+  color-scheme: light;
 
-  /* Border Colors */
-  --qa-border: #293545;
-  --qa-border-subtle: #1F2A38;
-  --qa-border-focus: #8196FF;
-
-  /* Accent Colors */
-  --qa-accent: #8196FF;
-  --qa-accent-hover: #96A8FF;
-  --qa-accent-subtle: rgba(129, 150, 255, 0.12);
-  --qa-accent-glow: rgba(129, 150, 255, 0.25);
-
-  /* Status Colors */
-  --qa-success: #32C995;
-  --qa-success-bg: rgba(50, 201, 149, 0.12);
-  --qa-success-border: rgba(50, 201, 149, 0.3);
-
-  --qa-warning: #F0B95A;
-  --qa-warning-bg: rgba(240, 185, 90, 0.12);
-  --qa-warning-border: rgba(240, 185, 90, 0.3);
-
-  --qa-error: #F07883;
-  --qa-error-bg: rgba(240, 120, 131, 0.12);
-  --qa-error-border: rgba(240, 120, 131, 0.3);
-
-  /* Text Colors */
-  --qa-text-primary: #F1F4FA;
-  --qa-text-secondary: #9AA7B8;
-  --qa-text-muted: #6B7B91;
-
-  /* Code Syntax Colors */
-  --qa-code-keyword: #8196FF;
-  --qa-code-function: #32C995;
-  --qa-code-string: #F0B95A;
-  --qa-code-number: #FF9E64;
-  --qa-code-comment: #6B7B91;
-  --qa-code-ident: #F1F4FA;
-
-  /* Shadows */
-  --qa-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --qa-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-  --qa-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
-}
-
-[data-theme='light'] {
-  /* Surface Colors */
-  --qa-bg-app: #F8FAFC;
-  --qa-bg-sidebar: #FFFFFF;
+  /* Layered Apple Alabaster & Studio Paper Surfaces */
+  --qa-bg-app: #F6F8FB;
+  --qa-bg-sidebar: #FBFDFF;
   --qa-bg-card: #FFFFFF;
-  --qa-bg-elevated: #F1F5F9;
+  --qa-bg-elevated: #F1F5FA;
   --qa-bg-input: #FFFFFF;
-  --qa-bg-subtle: #F8FAFC;
+  --qa-bg-subtle: #F7FAFD;
+  --qa-bg-code: #F8FAFC;
+  --qa-bg-glass: rgba(251, 253, 255, 0.86);
+  --qa-bg-hover: rgba(15, 23, 42, 0.04);
 
-  /* Border Colors */
-  --qa-border: #E2E8F0;
-  --qa-border-subtle: #EDF2F7;
-  --qa-border-focus: #4F46E5;
+  /* Precision Hairline Borders */
+  --qa-border: rgba(15, 23, 42, 0.09);
+  --qa-border-subtle: rgba(15, 23, 42, 0.055);
+  --qa-border-strong: rgba(15, 23, 42, 0.16);
+  --qa-border-focus: #6FB7FA;
+  --qa-highlight-inset: inset 0 1px 0 rgba(255, 255, 255, 0.92);
 
-  /* Accent Colors */
-  --qa-accent: #4F46E5;
-  --qa-accent-hover: #4338CA;
-  --qa-accent-subtle: rgba(79, 70, 229, 0.08);
-  --qa-accent-glow: rgba(79, 70, 229, 0.2);
+  /* Brand Accent (#A2D2FF Sky Blue + High-Contrast Oceanic Ink) */
+  --qa-accent: #A2D2FF;
+  --qa-accent-strong: #67B4FA;
+  --qa-accent-hover: #8AC4FF;
+  --qa-accent-ink: #0F5CA8;
+  --qa-accent-on-fill: #0B2545;
+  --qa-accent-subtle: rgba(162, 210, 255, 0.28);
+  --qa-accent-border: rgba(103, 180, 250, 0.65);
+  --qa-accent-glow: rgba(162, 210, 255, 0.5);
 
-  /* Status Colors */
+  /* Semantic Status Colors */
   --qa-success: #059669;
   --qa-success-bg: rgba(5, 150, 105, 0.08);
-  --qa-success-border: rgba(5, 150, 105, 0.25);
+  --qa-success-border: rgba(5, 150, 105, 0.24);
 
-  --qa-warning: #D97706;
-  --qa-warning-bg: rgba(217, 119, 6, 0.08);
-  --qa-warning-border: rgba(217, 119, 6, 0.25);
+  --qa-warning: #B45309;
+  --qa-warning-bg: rgba(217, 119, 6, 0.09);
+  --qa-warning-border: rgba(217, 119, 6, 0.26);
 
-  --qa-error: #DC2626;
-  --qa-error-bg: rgba(220, 38, 38, 0.08);
-  --qa-error-border: rgba(220, 38, 38, 0.25);
+  --qa-error: #E11D48;
+  --qa-error-bg: rgba(225, 29, 72, 0.08);
+  --qa-error-border: rgba(225, 29, 72, 0.24);
 
-  /* Text Colors */
-  --qa-text-primary: #0F172A;
-  --qa-text-secondary: #475569;
-  --qa-text-muted: #94A3B8;
+  /* Typography Hierarchy */
+  --qa-text-primary: #111827;
+  --qa-text-secondary: #4B5563;
+  --qa-text-muted: #6B7280;
 
-  /* Code Syntax Colors */
-  --qa-code-keyword: #4F46E5;
-  --qa-code-function: #059669;
-  --qa-code-string: #B45309;
-  --qa-code-number: #EA580C;
-  --qa-code-comment: #94A3B8;
-  --qa-code-ident: #0F172A;
+  /* SQL Syntax Palette */
+  --qa-sql-keyword: #0F5CA8;
+  --qa-sql-function: #0284C7;
+  --qa-sql-string: #059669;
+  --qa-sql-number: #D97706;
+  --qa-sql-operator: #64748B;
+  --qa-sql-comment: #94A3B8;
+  --qa-sql-ident: #0F172A;
 
-  /* Shadows */
-  --qa-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --qa-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-  --qa-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
-}
+  /* Ambient Canvas Glow */
+  --qa-ambient-top: radial-gradient(70% 45% at 22% 0%, rgba(162, 210, 255, 0.34) 0%, transparent 72%);
+  --qa-ambient-right: radial-gradient(50% 40% at 85% 0%, rgba(5, 150, 105, 0.04) 0%, transparent 70%);
 
-:root {
+  /* Elevation & Depth */
+  --qa-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --qa-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --qa-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --qa-shadow-lg: 0 20px 44px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.06);
+
   /* Typography */
-  --qa-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --qa-font-mono: 'JetBrains Mono', 'SF Mono', Consolas, 'Courier New', monospace;
+  --qa-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --qa-font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --qa-font-code: 'Consolas', 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Radii */
-  --qa-radius-sm: 6px;
-  --qa-radius-md: 10px;
-  --qa-radius-lg: 14px;
+  --qa-radius-xs: 6px;
+  --qa-radius-sm: 8px;
+  --qa-radius-md: 12px;
+  --qa-radius-lg: 16px;
+  --qa-radius-xl: 20px;
   --qa-radius-full: 9999px;
 
-  /* Layout Standard Dimensions */
-  --qa-sidebar-width: 260px;
-  --qa-sidebar-collapsed-width: 68px;
-  --qa-header-height: 60px;
+  /* Motion */
+  --qa-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --qa-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Layout Dimensions */
+  --qa-sidebar-width: 240px;
+  --qa-sidebar-collapsed-width: 66px;
+  --qa-header-height: 54px;
 
   /* Compatibility Aliases */
   --qa-bg-primary: var(--qa-bg-app);
